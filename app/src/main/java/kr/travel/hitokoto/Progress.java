@@ -20,7 +20,10 @@ public final class Progress {
     public Entry entry(String id){return items.get(id);}
     /** Writing practice is tracked apart from reading/listening: same id with this prefix. */
     public static final String WRITE="w:";
-    private static boolean reading(String id){return !id.startsWith(WRITE);}
+    /** Lv 1 words: "v:" + Vocab id. Kept apart from letters so the letter review and counts stay as they were. */
+    public static final String VOCAB="v:";
+    private static boolean reading(String id){return !id.startsWith(WRITE)&&!id.startsWith(VOCAB);}
+    private static boolean vocab(String id){return id.startsWith(VOCAB);}
     /** Letters seen in a quiz at least once (right or wrong). */
     public int learned(){int n=0;for(Map.Entry<String,Entry> e:items.entrySet())if(reading(e.getKey())&&e.getValue().box>=1)n++;return n;}
     /** Letters whose memory was confirmed on a later day (reviewed right at least once after the day first seen). */
@@ -38,19 +41,29 @@ public final class Progress {
     /** Self-assessed writing; its own box so it never changes the reading review. */
     public void answerWrite(String id,boolean right,int today){answer(WRITE+id,right,today);}
 
-    /** Items due today or earlier, most overdue first. */
-    public List<String> due(int today,int limit){
+    /** Words seen in a quiz at least once / confirmed on a later day. */
+    public int vocabLearned(){int n=0;for(Map.Entry<String,Entry> e:items.entrySet())if(vocab(e.getKey())&&e.getValue().box>=1)n++;return n;}
+    public int vocabConfirmed(){int n=0;for(Map.Entry<String,Entry> e:items.entrySet())if(vocab(e.getKey())&&e.getValue().box>=2)n++;return n;}
+    /** Words due today or earlier, most overdue first. */
+    public List<String> vocabDue(int today,int limit){return dueWhere(today,limit,true);}
+    /** Words answered wrong more often than right, worst first. */
+    public List<String> vocabWeak(int limit){return weakWhere(limit,true);}
+
+    /** Letters due today or earlier, most overdue first. */
+    public List<String> due(int today,int limit){return dueWhere(today,limit,false);}
+    private List<String> dueWhere(int today,int limit,boolean words){
         List<Map.Entry<String,Entry>> list=new ArrayList<>();
-        for(Map.Entry<String,Entry> e:items.entrySet())if(reading(e.getKey())&&e.getValue().box>=1&&e.getValue().due<=today)list.add(e);
+        for(Map.Entry<String,Entry> e:items.entrySet())if((words?vocab(e.getKey()):reading(e.getKey()))&&e.getValue().box>=1&&e.getValue().due<=today)list.add(e);
         list.sort(Comparator.comparingInt(e->e.getValue().due));
         List<String> out=new ArrayList<>();for(Map.Entry<String,Entry> e:list){if(out.size()>=limit)break;out.add(e.getKey());}
         return out;
     }
 
-    /** Items answered wrong more often than right, worst first. */
-    public List<String> weak(int limit){
+    /** Letters answered wrong more often than right, worst first. */
+    public List<String> weak(int limit){return weakWhere(limit,false);}
+    private List<String> weakWhere(int limit,boolean words){
         List<Map.Entry<String,Entry>> list=new ArrayList<>();
-        for(Map.Entry<String,Entry> e:items.entrySet())if(reading(e.getKey())&&e.getValue().wrong>e.getValue().right)list.add(e);
+        for(Map.Entry<String,Entry> e:items.entrySet())if((words?vocab(e.getKey()):reading(e.getKey()))&&e.getValue().wrong>e.getValue().right)list.add(e);
         list.sort((a,b)->(b.getValue().wrong-b.getValue().right)-(a.getValue().wrong-a.getValue().right));
         List<String> out=new ArrayList<>();for(Map.Entry<String,Entry> e:list){if(out.size()>=limit)break;out.add(e.getKey());}
         return out;

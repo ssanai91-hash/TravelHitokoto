@@ -106,6 +106,41 @@ public class TravelTests {
         // Long vowels are taught as meaningful, so every Korean reading of a long word marks the length with '-'.
         for(Reading.Entry e:Reading.pool()){Set<String> nd=Reading.needs(e.ja);
             if((nd!=null&&(nd.contains(Rules.LONG)||nd.contains(Rules.BAR))||e.ja.contains("ー"))&&!e.reading.contains("-"))throw new AssertionError("length not marked: "+e.ja+" "+e.reading);}
+        // 0.4.0 Lv 1 part 1: words, pitch, word quiz, word records kept apart from letters.
+        eq(Vocab.units().size(),10);Set<String> vids=new HashSet<>(),vtexts=new HashSet<>();
+        for(Vocab.Unit u:Vocab.units()){
+            eq(u.words.size(),12);eq(u.key(),"v1-"+u.number);
+            for(Vocab.Word w:u.words){
+                if(!vids.add(w.id)||!w.id.matches("u\\d+-\\d{2}"))throw new AssertionError("vocab id "+w.id);
+                if(!vtexts.add(w.audio()))throw new AssertionError("vocab twice "+w.kana);
+                if(w.kana.isEmpty()||w.reading.isEmpty()||w.meaning.isEmpty())throw new AssertionError("vocab incomplete "+w.id);
+                Set<String> nd=Reading.needs(w.kana);
+                if(nd==null)throw new AssertionError("vocab uses letters Lv 0 never teaches "+w.kana);
+                if((nd.contains(Rules.LONG)||nd.contains(Rules.BAR))&&!w.reading.contains("-"))throw new AssertionError("vocab length not marked "+w.kana+" "+w.reading);
+                String pitch=Pitch.of(w.audio());
+                if(pitch==null||pitch.length()!=Vocab.morae(w.kana).size()||!pitch.matches("[HL]+"))throw new AssertionError("pitch "+w.kana+" "+pitch);
+                eq(Vocab.byKey(w.key()),w);
+            }
+        }
+        eq(Vocab.morae("きょう"),Arrays.asList("きょ","う"));eq(Vocab.morae("がっこう").size(),4);eq(Vocab.morae("コーヒー").size(),4);
+        eq(Vocab.byId("u3-08").audio(),"ハチ");eq(Vocab.byId("u1-01").audio(),"おはよう");
+        eq(Pitch.of("たべる"),"LHL");eq(Pitch.of("おおきい"),"LHHL");
+        for(int seed=0;seed<200;seed++){
+            Vocab.Unit u=Vocab.unit(seed%10+1);
+            List<VocabQuiz.Question> vq=VocabQuiz.build(u.words,Vocab.all(),12,new Random(seed));
+            eq(vq.size(),12);
+            for(VocabQuiz.Question q:vq){
+                eq(q.options.size(),4);eq(new HashSet<>(q.options).size(),4);
+                eq(q.options.get(q.answer),q.type==VocabQuiz.RECALL?q.word.kana:q.word.meaning);
+                eq(q.again().retry,true);eq(q.again().options,q.options);
+            }
+        }
+        Progress vp=new Progress();
+        vp.answer("v:u1-01",true,300);vp.answer("h:あ",true,300);vp.answer("v:u1-02",false,300);
+        eq(vp.learned(),1);eq(vp.vocabLearned(),2);eq(vp.due(301,10),Arrays.asList("h:あ"));
+        eq(vp.vocabDue(301,10),Arrays.asList("v:u1-01","v:u1-02"));eq(vp.vocabWeak(5),Arrays.asList("v:u1-02"));eq(vp.weak(5).isEmpty(),true);
+        vp.answer("v:u1-01",true,301);eq(vp.vocabConfirmed(),1);eq(vp.confirmed(),0);
+        eq(Progress.parse(vp.serialize()).serialize(),vp.serialize());
         // Same-day repeats never promote; the next day's review does. Writing never touches reading.
         Progress sd=new Progress();
         sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);

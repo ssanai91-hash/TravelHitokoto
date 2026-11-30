@@ -79,7 +79,10 @@ public final class HomeActivity extends Activity {
         if(!prefs.getBoolean("guideSeen",false))showGuide(0);
     }
     @Override protected void onDestroy(){if(speech!=null)speech.destroy();super.onDestroy();}
-    @Override protected void onPause(){if(speech!=null)speech.stop();super.onPause();}
+    @Override protected void onPause(){if(speech!=null)speech.stop();releaseShadow();super.onPause();}
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        if(code==MIC_REQUEST&&afterMic!=null){Runnable r=afterMic;afterMic=null;r.run();}
+    }
     @Override public void onBackPressed(){
         if(backAction!=null){Runnable r=backAction;backAction=null;r.run();return;}
         if(questions!=null||bar.getVisibility()==View.GONE){questions=null;showTab(tab);}else super.onBackPressed();
@@ -121,7 +124,7 @@ public final class HomeActivity extends Activity {
     }
     /** Put a screen into content with swipe: left = next, right = previous (touches inside exclude are ignored). */
     private void show(View body,Runnable next,Runnable prev,View exclude){
-        if(speech!=null)speech.stop();
+        if(speech!=null)speech.stop();releaseShadow();
         SwipeLayout s=new SwipeLayout(this);s.set(next,prev,exclude);
         s.addView(body,new FrameLayout.LayoutParams(-1,-1));content.addView(s,new LinearLayout.LayoutParams(-1,-1));
     }
@@ -152,10 +155,17 @@ public final class HomeActivity extends Activity {
         if(next>=0&&progress.isDone(GATE)){lesson=card("보충 학습","새로 추가된 내용: "+lessonName(next));put(lesson,button("시작",due==0,()->startLesson(next)),12);}
         else if(next>=0){lesson=card("이어서 배우기",lessonName(next));put(lesson,button("레슨 시작",due==0,()->startLesson(next)),12);}
         else if(!progress.isDone(GATE)){lesson=card("Lv 0 점검","글자 20문제와 읽기 규칙 4문제예요. 90% 이상 맞히면 통과예요.");put(lesson,button("점검 시작",true,this::startCheck),12);}
-        else lesson=card("Lv 0 완료","다음 단계(Lv 1 첫 단어와 인사)는 곧 열려요.");
-        put(c,lesson,12);
+        else lesson=null;
+        if(lesson!=null)put(c,lesson,12);
+        int vdue=progress.vocabDue(Progress.today(),REVIEW_ROUND).size();
+        if(vdue>0){LinearLayout vr=card("단어 복습",vdue+"개 단어가 기다려요");put(vr,button("단어 복습 시작",true,this::startVocabReview),12);put(c,vr,12);}
+        int unit=nextUnit();
+        if(unit>0&&(progress.isDone(GATE)||allLessonsDone()||progress.vocabLearned()>0)){
+            Vocab.Unit u=Vocab.unit(unit);LinearLayout lv1=card("Lv 1 첫 단어와 인사",unit+". "+u.title+" · 단어 "+u.words.size()+"개");
+            put(lv1,button("단어 배우기",due==0&&vdue==0,()->startUnit(unit)),12);put(c,lv1,12);
+        }else if(unit<0&&progress.isDone(GATE))put(c,card("Lv 1 1부 완료","단어 120개를 모두 배웠어요. 복습과 Claude 대화 수업으로 말해 보세요."),12);
         int total=Kana.all(Kana.HIRAGANA).size()+Kana.all(Kana.KATAKANA).size();
-        TextView stat=text("배운 글자 "+progress.learned()+" · 기억 확인 "+progress.confirmed()+" / "+total,14,MUTED,false);stat.setPadding(dp(4),0,0,0);put(c,stat,16);
+        TextView stat=text("배운 글자 "+progress.learned()+" · 기억 확인 "+progress.confirmed()+" / "+total+(progress.vocabLearned()>0?"\n배운 단어 "+progress.vocabLearned()+" · 기억 확인 "+progress.vocabConfirmed()+" / "+Vocab.all().size():""),14,MUTED,false);stat.setPadding(dp(4),0,0,0);put(c,stat,16);
         return scroll(c);
     }
 
@@ -179,7 +189,19 @@ public final class HomeActivity extends Activity {
         }
         if(allLessonsDone()&&!progress.isDone(GATE))put(lv0,button("Lv 0 점검",true,this::startCheck),8);
         put(c,lv0,12);
-        String[][] later={{"Lv 1  첫 단어와 인사","4주"},{"Lv 2  기본 문장","8주"},{"Lv 3  일상 회화","4개월"},{"Lv 4  자연스러운 말투","4개월"},{"Lv 5  폭넓은 대화","6개월"},{"Lv 6  현지인 수준","상시"}};
+        LinearLayout lv1=column();lv1.setPadding(dp(16),dp(14),dp(16),dp(8));lv1.setBackground(shape(SAGE,18,0));
+        lv1.addView(text("Lv 1  첫 단어와 인사 · 1부",19,INK,true));gap(lv1,2);lv1.addView(text("단어 120개 · 소리를 먼저 듣고, 높낮이와 함께 익혀요",13,MUTED,false));gap(lv1,8);
+        int nu=nextUnit();
+        for(Vocab.Unit u:Vocab.units()){
+            final int number=u.number;boolean done=progress.isDone(u.key());
+            LinearLayout r=row();r.setPadding(dp(4),0,dp(4),0);
+            r.addView(text(u.number+". "+u.title,16,INK,u.number==nu),new LinearLayout.LayoutParams(0,-2,1));
+            r.addView(text(done?"완료":u.number==nu?"다음":"",14,GREEN,true));
+            click(r,SAGE,10,0,()->startUnit(number));
+            lv1.addView(r,new LinearLayout.LayoutParams(-1,dp(44)));
+        }
+        put(c,lv1,12);
+        String[][] later={{"Lv 1  2부 · 짧은 문장으로 말하기","다음 업데이트"},{"Lv 2  기본 문장","8주"},{"Lv 3  일상 회화","4개월"},{"Lv 4  자연스러운 말투","4개월"},{"Lv 5  폭넓은 대화","6개월"},{"Lv 6  현지인 수준","상시"}};
         for(String[] level:later){
             LinearLayout r=row();r.setPadding(dp(16),0,dp(16),0);r.setBackground(shape(BG,14,LINE));
             r.addView(text(level[0],16,MUTED,false),new LinearLayout.LayoutParams(0,-2,1));r.addView(text("준비 중 · "+level[1],13,MUTED,false));
@@ -192,7 +214,7 @@ public final class HomeActivity extends Activity {
         LinearLayout c=page("더보기");
         put(c,moreRow("여행 문장","주문·질문 문장을 골라 바로 말하기",()->startActivity(new Intent(this,MainActivity.class))),0);
         put(c,moreRow("학습 안내","히라가나·가타카나와 배우는 방법",()->showGuide(0)),10);
-        put(c,moreRow("내 기록","익힌 글자와 약한 글자 보기, 복사하기",this::showRecord),10);
+        put(c,moreRow("내 기록 · Claude 수업","진도와 약한 곳 보기, Claude 대화 수업 요청문 복사",this::showRecord),10);
         put(c,moreRow("앱 정보","버전과 음성 크레딧",this::showInfo),10);
         return scroll(c);
     }
@@ -220,14 +242,42 @@ public final class HomeActivity extends Activity {
         s.append("\n복습 대기 ").append(progress.due(Progress.today(),999).size()).append("개");
         List<String> weak=progress.weak(8);
         if(!weak.isEmpty()){s.append("\n약한 글자: ");for(int i=0;i<weak.size();i++){Kana k=Kana.byId(weak.get(i));if(k!=null)s.append(i>0?", ":"").append(k.glyph()).append("(").append(k.ko).append(")");}}
-        final String summary=s.toString();
-        new android.app.AlertDialog.Builder(this).setTitle("내 기록").setMessage(summary).setPositiveButton("복사",(d,w)->{
-            ((ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("일본어 학습 기록",summary));
-        }).setNegativeButton("닫기",null).show();
+        s.append("\nLv 1: 단원 ").append(unitsDone()).append("/").append(Vocab.units().size()).append(", 배운 단어 ").append(progress.vocabLearned()).append(", 기억 확인 ").append(progress.vocabConfirmed()).append(" / ").append(Vocab.all().size());
+        s.append("\n단어 복습 대기 ").append(progress.vocabDue(Progress.today(),999).size()).append("개");
+        List<String> weakWords=progress.vocabWeak(8);
+        if(!weakWords.isEmpty()){s.append("\n약한 단어: ");for(int i=0;i<weakWords.size();i++){Vocab.Word w=Vocab.byKey(weakWords.get(i));if(w!=null)s.append(i>0?", ":"").append(w.kana).append("(").append(w.meaning).append(")");}}
+        final String summary=s.toString(),prompt=claudePrompt();
+        new android.app.AlertDialog.Builder(this).setTitle("내 기록").setMessage(summary+"\n\nClaude 수업 요청문을 복사해 Claude 앱에 붙여 넣으면, 배운 단어로 대화 연습을 해 줘요. 음성 모드로 하면 말하기 연습이 돼요.")
+            .setPositiveButton("Claude 요청문 복사",(d,w)->copy("Claude 일본어 수업 요청",prompt))
+            .setNeutralButton("기록 복사",(d,w)->copy("일본어 학습 기록",summary))
+            .setNegativeButton("닫기",null).show();
+    }
+    private void copy(String label,String text){
+        ((ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(label,text));
+        android.widget.Toast.makeText(this,"복사했어요",android.widget.Toast.LENGTH_SHORT).show();
+    }
+    /** Tutoring request for the Claude app: progress, words learned, weak spots, and how to run a short conversation. */
+    private String claudePrompt(){
+        StringBuilder p=new StringBuilder("[일본어 과외 요청]\n");
+        p.append("나는 한국어 화자이고 일본어를 기초부터 배우고 있어. 목표는 1~2년 안에 일본 사람처럼 자연스럽게 말하는 거야.\n");
+        p.append("진도: 가나 레슨 ").append(countDone()).append("/").append(lessonTotal()).append(progress.isDone(GATE)?" (Lv 0 점검 통과)":"")
+         .append(", Lv 1 단원 ").append(unitsDone()).append("/").append(Vocab.units().size()).append(", 배운 단어 ").append(progress.vocabLearned()).append("개\n");
+        List<Vocab.Word> known=new ArrayList<>();
+        for(Vocab.Unit u:Vocab.units())if(progress.isDone(u.key()))known.addAll(u.words);
+        if(known.isEmpty())for(Vocab.Word w:Vocab.all())if(progress.entry(w.key())!=null)known.add(w);
+        if(!known.isEmpty()){p.append("아는 단어: ");for(int i=0;i<known.size();i++)p.append(i>0?", ":"").append(known.get(i).kana).append("(").append(known.get(i).meaning).append(")");p.append("\n");}
+        List<String> ww=progress.vocabWeak(6);
+        if(!ww.isEmpty()){p.append("약한 단어: ");for(int i=0;i<ww.size();i++){Vocab.Word w=Vocab.byKey(ww.get(i));if(w!=null)p.append(i>0?", ":"").append(w.kana);}p.append("\n");}
+        List<String> wk=progress.weak(6);
+        if(!wk.isEmpty()){p.append("약한 글자: ");for(int i=0;i<wk.size();i++){Kana k=Kana.byId(wk.get(i));if(k!=null)p.append(i>0?", ":"").append(k.glyph());}p.append("\n");}
+        p.append("\n요청: 위의 아는 단어 위주로 5분 정도 아주 쉬운 일본어 대화 연습을 해 줘. ");
+        p.append("너는 일본어로 한 번에 한 문장만 말하고, 나는 일본어로 대답할게. 일본어는 히라가나로 쓰고(가타카나 외래어는 그대로), 처음 나오는 표현만 한국어 뜻을 괄호로 붙여 줘. ");
+        p.append("내 대답이 틀리면 한국어로 짧게 고쳐 주고 자연스러운 말투도 알려 줘. 약한 단어는 일부러 한 번씩 써 줘. 끝나면 오늘 실수 3가지와 다음에 연습할 표현 3개를 정리해 줘.");
+        return p.toString();
     }
     private int countDone(){int n=0;for(int i=0;i<lessonTotal();i++)if(progress.isDone(lessonKey(i)))n++;return n;}
     private void showInfo(){
-        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.3.3\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
+        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.4.0\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
     }
 
     // ---- lesson: look at each sound, then a short quiz ----
@@ -558,6 +608,177 @@ public final class HomeActivity extends Activity {
         TextView t=text(label,big?17:14,LINE,true);t.setGravity(Gravity.CENTER);t.setPadding(dp(6),dp(6),dp(6),dp(6));t.setBackground(shape(BG,big?26:22,LINE));return t;
     }
 
+    // ---- Lv 1 words: sound first, pitch drawn, Korean reading hidden until asked ----
+    private static final int UNIT_QUESTIONS=12,MIC_REQUEST=7;
+    private Runnable afterMic;
+    private Shadow shadow;
+    private void releaseShadow(){if(shadow!=null){shadow.release();shadow=null;}}
+    private int nextUnit(){for(Vocab.Unit u:Vocab.units())if(!progress.isDone(u.key()))return u.number;return -1;}
+    private int unitsDone(){int n=0;for(Vocab.Unit u:Vocab.units())if(progress.isDone(u.key()))n++;return n;}
+    private void startUnit(int number){showWordCard(number,0);}
+    private PitchView pitchView(Vocab.Word w,float size){return new PitchView(this,w.kana,Pitch.of(w.audio()),size);}
+    private void showWordCard(int number,int k){
+        Vocab.Unit u=Vocab.unit(number);Vocab.Word w=u.words.get(k);
+        bar.setVisibility(View.GONE);content.removeAllViews();
+        LinearLayout c=column();c.setPadding(0,dp(8),0,dp(12));
+        c.addView(header("Lv 1 · "+number+". "+u.title+"  "+(k+1)+" / "+u.words.size()),new LinearLayout.LayoutParams(-1,dp(36)));
+        LinearLayout face=column();face.setGravity(Gravity.CENTER);face.setPadding(dp(12),dp(16),dp(12),dp(16));face.setBackground(shape(SAGE,24,0));
+        PitchView pv=pitchView(w,w.kana.length()>6?34:44);face.addView(pv,new LinearLayout.LayoutParams(-2,-2));
+        if(pv.hasPitch()){gap(face,4);TextView legend=text("위의 선: 소리의 높낮이",12,MUTED,false);legend.setGravity(Gravity.CENTER);face.addView(legend);}
+        if(!w.kanji.isEmpty()){gap(face,10);TextView kj=text("한자 "+w.kanji,16,MUTED,false);kj.setGravity(Gravity.CENTER);kj.setTextLocale(java.util.Locale.JAPAN);face.addView(kj);}
+        gap(face,14);TextView meaning=text(w.meaning,24,GREEN,true);meaning.setGravity(Gravity.CENTER);face.addView(meaning);
+        gap(face,14);
+        final TextView reading=text(w.reading,20,INK,true);reading.setGravity(Gravity.CENTER);reading.setVisibility(View.GONE);
+        final TextView reveal=small("한글 발음 보기",()->{});
+        click(reveal,BG,22,LINE,()->{boolean on=reading.getVisibility()!=View.VISIBLE;reading.setVisibility(on?View.VISIBLE:View.GONE);reveal.setText(on?"한글 발음 숨기기":"한글 발음 보기");});
+        face.addView(reveal,new LinearLayout.LayoutParams(dp(170),dp(40)));gap(face,8);face.addView(reading);
+        c.addView(scroll(face),new LinearLayout.LayoutParams(-1,0,1));gap(c,10);
+        LinearLayout tools=row();spread(tools,button("다시 듣기",false,()->say(w.audio())),button("따라 말하기",false,()->showShadow(number,k)));
+        c.addView(tools,new LinearLayout.LayoutParams(-1,dp(52)));gap(c,8);
+        boolean last=k==u.words.size()-1;
+        Runnable goNext=()->{if(last)startUnitQuiz(number);else showWordCard(number,k+1);};
+        c.addView(button(last?"퀴즈 시작":"다음",true,goNext),new LinearLayout.LayoutParams(-1,dp(52)));
+        show(c,goNext,k>0?()->showWordCard(number,k-1):null,null);
+        say(w.audio());
+    }
+
+    /** Shadowing: hear the model, record one take, compare. The take stays in the app cache and is deleted on leaving. */
+    private void showShadow(int number,int k){
+        Vocab.Word w=Vocab.unit(number).words.get(k);
+        bar.setVisibility(View.GONE);content.removeAllViews();
+        Runnable back=()->showWordCard(number,k);
+        LinearLayout c=column();c.setPadding(0,dp(8),0,dp(12));
+        c.addView(header("따라 말하기"),new LinearLayout.LayoutParams(-1,dp(36)));
+        LinearLayout face=column();face.setGravity(Gravity.CENTER);face.setPadding(dp(12),dp(16),dp(12),dp(16));face.setBackground(shape(SAGE,24,0));
+        face.addView(pitchView(w,40),new LinearLayout.LayoutParams(-2,-2));gap(face,10);
+        TextView meaning=text(w.meaning,20,GREEN,true);meaning.setGravity(Gravity.CENTER);face.addView(meaning);gap(face,16);
+        final TextView status=text("",15,INK,true);status.setGravity(Gravity.CENTER);face.addView(status);gap(face,8);
+        TextView hint=text("원음을 듣고 높낮이까지 흉내 내어 말해 보세요. 녹음은 이 폰 안에만 잠시 저장되고 이 화면을 나가면 지워져요.",13,MUTED,false);hint.setGravity(Gravity.CENTER);face.addView(hint);
+        c.addView(scroll(face),new LinearLayout.LayoutParams(-1,0,1));gap(c,10);
+        boolean granted=checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if(!granted){
+            status.setText("녹음하려면 마이크 권한이 필요해요.");
+            c.addView(button("마이크 허용하기",true,()->{afterMic=()->showShadow(number,k);requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},MIC_REQUEST);}),new LinearLayout.LayoutParams(-1,dp(52)));gap(c,8);
+            c.addView(button("돌아가기",false,back),new LinearLayout.LayoutParams(-1,dp(52)));
+            show(c,null,null,null);backAction=back;return;
+        }
+        final TextView rec=button("● 녹음",true,()->{});
+        final TextView mine=button("내 목소리",false,()->{});
+        final Runnable[] paint=new Runnable[1];
+        paint[0]=()->{
+            boolean on=shadow!=null&&shadow.recording(),has=shadow!=null&&shadow.hasTake();
+            rec.setText(on?"■ 멈춤":has?"● 다시 녹음":"● 녹음");
+            status.setText(on?"녹음 중… (최대 6초)":has?"원음과 내 목소리를 번갈아 들어 보세요.":"원음을 듣고 바로 따라 말해 보세요.");
+            mine.setAlpha(has?1f:0.4f);
+        };
+        click(rec,GREEN,26,0,()->{
+            if(shadow==null)return;
+            if(shadow.recording())shadow.stop();
+            else{if(speech!=null)speech.stop();if(!shadow.start())status.setText("녹음을 시작하지 못했어요.");}
+            paint[0].run();
+        });
+        click(mine,BG,26,LINE,()->{if(shadow!=null&&shadow.hasTake()){if(speech!=null)speech.stop();shadow.play(null);}});
+        LinearLayout r1=row();spread(r1,button("원음 듣기",false,()->{if(shadow!=null)shadow.stopPlaying();say(w.audio());}),rec);
+        LinearLayout r2=row();spread(r2,mine,button("원음 → 내 목소리",false,()->{
+            if(shadow==null||!shadow.hasTake())return;shadow.stopPlaying();say(w.audio());
+            final long start=android.os.SystemClock.uptimeMillis();
+            final Runnable[] wait=new Runnable[1];
+            wait[0]=()->{
+                if(shadow==null)return;
+                long t=android.os.SystemClock.uptimeMillis()-start;
+                if(t<400||(speech.speaking&&t<8000))content.postDelayed(wait[0],100);else shadow.play(null);
+            };
+            content.postDelayed(wait[0],100);
+        }));
+        c.addView(r1,new LinearLayout.LayoutParams(-1,dp(52)));gap(c,8);
+        c.addView(r2,new LinearLayout.LayoutParams(-1,dp(52)));gap(c,8);
+        c.addView(button("돌아가기",false,back),new LinearLayout.LayoutParams(-1,dp(52)));
+        show(c,null,null,null);backAction=back;
+        shadow=new Shadow(this);shadow.onAutoStop=()->paint[0].run();
+        paint[0].run();say(w.audio());
+    }
+
+    private void startUnitQuiz(int number){
+        Vocab.Unit u=Vocab.unit(number);
+        beginVocabQuiz("Lv 1 · "+u.title+" 퀴즈",VocabQuiz.build(u.words,Vocab.all(),UNIT_QUESTIONS,random),(right,total)->{
+            int percent=percent(right,total);boolean pass=percent>=PASS_LESSON;
+            if(pass){progress.markDone(u.key());save();}
+            int nu=nextUnit();
+            showResult(pass?"단원 완료":"한 번 더 해 볼까요?",percent,pass?(nu>0?"다음 단원: "+Vocab.unit(nu).title:"Lv 1 1부의 단어를 모두 배웠어요."):PASS_LESSON+"% 이상 맞히면 완료예요.",pass,
+                ()->{if(pass&&nu>0)startUnit(nu);else showTab(1);},()->startUnit(number));
+        });
+    }
+    private void startVocabReview(){
+        List<Vocab.Word> targets=new ArrayList<>();
+        for(String id:progress.vocabDue(Progress.today(),REVIEW_ROUND)){Vocab.Word w=Vocab.byKey(id);if(w!=null)targets.add(w);}
+        if(targets.isEmpty()){showTab(tab);return;}
+        beginVocabQuiz("단어 복습",VocabQuiz.build(targets,Vocab.all(),targets.size(),random),(right,total)->showResult("단어 복습 끝",percent(right,total),"틀린 단어는 내일 다시 나와요.",true,()->showTab(0),null));
+    }
+
+    // word quiz engine (same rules as the letter quiz: first try scores, wrong answers come back once unscored)
+    private List<VocabQuiz.Question> vqs;
+    private int vpos,vcorrect,vbase;
+    private String vtitle;
+    private QuizDone vdone;
+    private void beginVocabQuiz(String title,List<VocabQuiz.Question> list,QuizDone done){
+        vqs=list;vpos=0;vcorrect=0;vbase=list.size();vtitle=title;vdone=done;bar.setVisibility(View.GONE);showVocabQuestion();
+    }
+    private void showVocabQuestion(){
+        content.removeAllViews();answered=false;quizNext=null;
+        VocabQuiz.Question q=vqs.get(vpos);
+        LinearLayout c=column();c.setPadding(0,dp(8),0,dp(12));
+        c.addView(header(vtitle+(q.retry?" · 다시 확인  ":"  ")+(vpos+1)+" / "+vqs.size()),new LinearLayout.LayoutParams(-1,dp(36)));
+        LinearLayout body=column();
+        LinearLayout prompt=column();prompt.setGravity(Gravity.CENTER);prompt.setPadding(dp(12),dp(12),dp(12),dp(12));prompt.setBackground(shape(SAGE,24,0));
+        if(q.type==VocabQuiz.HEAR){
+            TextView ask=text("듣고 뜻을 고르세요",18,INK,true);ask.setGravity(Gravity.CENTER);prompt.addView(ask);gap(prompt,16);
+            prompt.addView(button("다시 듣기",false,()->say(q.word.audio())),new LinearLayout.LayoutParams(dp(180),dp(52)));
+        }else if(q.type==VocabQuiz.READ){
+            TextView ask=text("이 단어의 뜻은?",16,MUTED,true);ask.setGravity(Gravity.CENTER);prompt.addView(ask);gap(prompt,8);
+            TextView word=text(q.word.kana,q.word.kana.length()>6?34:44,GREEN,true);word.setGravity(Gravity.CENTER);word.setTextLocale(java.util.Locale.JAPAN);prompt.addView(word);
+        }else{
+            TextView ask=text("이 뜻의 일본어는?",16,MUTED,true);ask.setGravity(Gravity.CENTER);prompt.addView(ask);gap(prompt,8);
+            TextView m=text(q.word.meaning,26,GREEN,true);m.setGravity(Gravity.CENTER);prompt.addView(m);
+        }
+        prompt.setMinimumHeight(dp(170));body.addView(prompt,new LinearLayout.LayoutParams(-1,-2));gap(body,12);
+        final List<TextView> choices=new ArrayList<>();
+        for(int i=0;i<q.options.size();i++){
+            final int choice=i;TextView o=text(q.options.get(i),q.type==VocabQuiz.RECALL?24:17,INK,true);o.setGravity(Gravity.CENTER);o.setPadding(dp(10),dp(8),dp(10),dp(8));
+            if(q.type==VocabQuiz.RECALL)o.setTextLocale(java.util.Locale.JAPAN);
+            click(o,BG,18,LINE,()->vocabAnswer(q,choice,choices,body));choices.add(o);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(6);o.setMinHeight(dp(56));body.addView(o,lp);
+        }
+        c.addView(scroll(body),new LinearLayout.LayoutParams(-1,0,1));
+        quizFooter=column();c.addView(quizFooter,new LinearLayout.LayoutParams(-1,-2));
+        show(c,()->{if(quizNext!=null)quizNext.run();},null,null);
+        if(q.type==VocabQuiz.HEAR)say(q.word.audio());
+    }
+    private void vocabAnswer(VocabQuiz.Question q,int choice,List<TextView> choices,LinearLayout body){
+        if(answered)return;answered=true;
+        boolean right=choice==q.answer;
+        if(!q.retry){
+            if(right)vcorrect++;
+            progress.answer(q.word.key(),right,Progress.today());save();
+            if(!right)vqs.add(q.again());
+        }
+        for(int i=0;i<choices.size();i++){
+            if(i==q.answer){click(choices.get(i),RIGHT,18,GREEN,()->{});choices.get(i).setText("○ "+q.options.get(i));}
+            else if(i==choice){click(choices.get(i),WRONG,18,LINE,()->{});choices.get(i).setText("× "+q.options.get(i));}
+        }
+        say(q.word.audio());
+        LinearLayout info=column();info.setGravity(Gravity.CENTER);info.setPadding(dp(8),dp(10),dp(8),dp(6));
+        info.addView(pitchView(q.word,30),new LinearLayout.LayoutParams(-2,-2));
+        TextView line=text(q.word.reading+" · "+q.word.meaning,14,MUTED,false);line.setGravity(Gravity.CENTER);info.addView(line);
+        LinearLayout.LayoutParams ilp=new LinearLayout.LayoutParams(-1,-2);ilp.topMargin=dp(8);body.addView(info,ilp);
+        boolean last=vpos==vqs.size()-1;
+        Runnable go=()->{
+            if(quizNext==null)return;quizNext=null;
+            if(last){QuizDone d=vdone;vqs=null;d.finish(vcorrect,vbase);}else{vpos++;showVocabQuestion();}
+        };
+        quizNext=go;
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(52));lp.topMargin=dp(8);quizFooter.addView(button(last?"결과 보기":"다음",true,go),lp);
+    }
+
     // ---- review and Lv 0 check ----
     private void startReview(){
         List<Kana> targets=new ArrayList<>(),pool=new ArrayList<>();
@@ -573,7 +794,7 @@ public final class HomeActivity extends Activity {
         beginQuiz("Lv 0 점검",Quiz.build(targets,all,CHECK_QUESTIONS,random),(r1,t1)->
             beginPairQuiz("Lv 0 점검 · 읽기 규칙",Rules.checkQuestions(random),(r2,t2)->{
                 int percent=percent(r1+r2,t1+t2);boolean pass=percent>=PASS_CHECK;if(pass){progress.markDone(GATE);save();}
-                showResult(pass?"Lv 0 통과":"조금 더 연습해요",percent,pass?"Lv 1은 다음 업데이트에서 열려요.":"복습을 하고 다시 도전해 보세요.",pass,()->showTab(0),pass?null:this::startCheck);
+                showResult(pass?"Lv 0 통과":"조금 더 연습해요",percent,pass?"이제 Lv 1 단어를 배워요.":"복습을 하고 다시 도전해 보세요.",pass,()->showTab(0),pass?null:this::startCheck);
             }));
     }
 

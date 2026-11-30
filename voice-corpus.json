@@ -7890,6 +7890,314 @@
     {
       "sha256": "808a12743d37375fc44728d0c278359713d2a4e567b2e708586d01fccc08e232",
       "text": "ネット"
+    },
+    {
+      "sha256": "4314662c3426676a1dd586be6a6f1bddf8dae143c7e8514c50af525f9dc6cec8",
+      "text": "おはよう"
+    },
+    {
+      "sha256": "d7d192bdd1e9c1c6ad116d5abc95d82d8677791f3ff36389250b5929aa62799c",
+      "text": "おはようございます"
+    },
+    {
+      "sha256": "125aeadf27b0459b8760c13a3d80912dfa8a81a68261906f60d87f4a0268646c",
+      "text": "こんにちは"
+    },
+    {
+      "sha256": "70d3e9fba8c749125e4f46201059383f7665dd2d6b6ee9a02b572653dc890c7d",
+      "text": "こんばんは"
+    },
+    {
+      "sha256": "5773be7d3dedf7cbda8a0ea503873b85d558dcbb78a636f491ed206a375eda3f",
+      "text": "ありがとう"
+    },
+    {
+      "sha256": "21b2ba1811e66eef3e01a48e589b379c48c9efa25b3a8354c7e883e04351ba73",
+      "text": "ありがとうございます"
+    },
+    {
+      "sha256": "20c644122287a484288cfe443fa5362c448bcbc8ab5adaa4f505ca0122ba805a",
+      "text": "すみません"
+    },
+    {
+      "sha256": "de8c57eb96d931514a91696760a3786e62dd550e496fa1b41f85ba85417d7f5b",
+      "text": "ごめんなさい"
+    },
+    {
+      "sha256": "7d91977f8227bc5a8b0ed9e63b82c63fe20aa4a76acdbc9e756e378fc620095e",
+      "text": "さようなら"
+    },
+    {
+      "sha256": "cc55004c9547def99617fbfd690ee2594cad5cc81557737e58cb764c8001c6d9",
+      "text": "おやすみなさい"
+    },
+    {
+      "sha256": "8f90d85ec13a0b1b12d81203f2f3262ca156028a94aeaf91ae52fcd5a9de4170",
+      "text": "はい"
+    },
+    {
+      "sha256": "48ef2b674823d03d45863e46e4706682f9588ef1d13921134ae3a8508483ffb5",
+      "text": "いいえ"
+    },
+    {
+      "sha256": "e640f55e0224b22ed2d20a143007da7048aa09437cd832314423803783549180",
+      "text": "あなた"
+    },
+    {
+      "sha256": "f22e589664a7450ca0686710eb046f65eff8b26741c1fb1a581ffdebe1edcaa7",
+      "text": "にほん"
+    },
+    {
+      "sha256": "4ba88a934691c6ae8bb09e9d55908c1dd38cfef31d7c7921cf977363204556a3",
+      "text": "かんこく"
+    },
+    {
+      "sha256": "519f9962f040e8c0787b8ced508c422afd45aa2dfc93c154778fb45415f38aba",
+      "text": "にほんご"
+    },
+    {
+      "sha256": "2c49e7ede4fc85323191fc6a64b791865d385eb3655781c9423c7d5ae67f2ec3",
+      "text": "かんこくご"
+    },
+    {
+      "sha256": "08d028fe5fb4adb7f2fbf9f3fa60a224aa9b0637589ecffb5322b506766a97b2",
+      "text": "かいしゃいん"
+    },
+    {
+      "sha256": "6f649784b6e2de3737fe7de539cca2250dbe8f5b5d8a40ce60dd7fc56205ad41",
+      "text": "いち"
+    },
+    {
+      "sha256": "93663a351728650fd9e971a97b44a6240558e0dc3da048fe22e19b7dc45cd3ff",
+      "text": "さん"
+    },
+    {
+      "sha256": "308465d1f0ee014a6250f286dd98d7da7fae4a6a44ec1f45a446dd337415ca15",
+      "text": "よん"
+    },
+    {
+      "sha256": "d0918ba51ee84a851c2ce11098a9494c9acf5e7c9fd4457d06b9f132b5512594",
+      "text": "ろく"
+    },
+    {
+      "sha256": "daff72dcd96b7501546075273088ec62960046271b90aa0956eccf71b7e32a57",
+      "text": "なな"
+    },
+    {
+      "sha256": "3a19ec4d739917390f58ea07de449b951e65ed3cb2c3568f6e3f47b86d3eb64c",
+      "text": "ハチ"
+    },
+    {
+      "sha256": "af4c0bc14f5f5fac3ad81553ffec0f7f3c18e1c42afee74447a176546424c2fc",
+      "text": "きゅう"
+    },
+    {
+      "sha256": "0ac8a707ea593c4ac194c3e65e3a5ab06b3d4f33c4eb5318dc6af8bf96911b55",
+      "text": "せん"
+    },
+    {
+      "sha256": "6e9de03bfa69077109f5d731b064b169806dae19a0f7ae51fab43c9994f5ada9",
+      "text": "ハハ"
+    },
+    {
+      "sha256": "bef958d9cb6d12cdfb6a1c4a3d0d8e3986d66ad88a370c0986d8931f28a4be7c",
+      "text": "あね"
+    },
+    {
+      "sha256": "0d013d916db9cd94185f685ffb25f2ca4870f151a95eb8be8806f78d08c78638",
+      "text": "おとうと"
+    },
+    {
+      "sha256": "88a83c6a6e306fbdea2ef567c15019dfbcd689aabecec932af4735dde18edfdd",
+      "text": "いもうと"
+    },
+    {
+      "sha256": "3fa19a8a47e72c29fe8f124780305a8bde740dd37d9b92074f758b6afb077c8f",
+      "text": "かぞく"
+    },
+    {
+      "sha256": "df7239a81a72d3ec8ff832129448c1fa7eecf8802d4138c748c3959ec0bf87a1",
+      "text": "こども"
+    },
+    {
+      "sha256": "04882c072b8b78e5223ed8ba3fba9c9e5e00ae7844618ac89bdf896b57da64d7",
+      "text": "つま"
+    },
+    {
+      "sha256": "482cdd55e925a1eb940a1dc93b9a1000c608075d52f442da2376226c9d35da85",
+      "text": "やさい"
+    },
+    {
+      "sha256": "a5f89b360d07222941175816d3f5ddfe04312b06d9cd5580e5eb18707065bb37",
+      "text": "くだもの"
+    },
+    {
+      "sha256": "d4c69a8b18bc53ffd71d560c3142587cb71e3ee9c9752a879b1e63a89bd0c11e",
+      "text": "ラーメン"
+    },
+    {
+      "sha256": "6fdd239788dafa3c8b49f6d315033a19c3319ba58872c3abfa929f60aa2e0f68",
+      "text": "あした"
+    },
+    {
+      "sha256": "dee6c8c2934471836c18ed50b90d7e03be9e853862ecdd6d9512f02650df11b3",
+      "text": "きのう"
+    },
+    {
+      "sha256": "bfa92dd88b8cc1405b7bcc51e6a2594eedfad03733bb6b9384dab939db9e0bfe",
+      "text": "ひる"
+    },
+    {
+      "sha256": "28afc4b827118da88038a23ae051e8e6a3fda8bb06653e36f5a96334e755e8b5",
+      "text": "まいにち"
+    },
+    {
+      "sha256": "8ff461018ce77cc8902251b6ca327ad57847d0e85fdad08a7a9336ebf93c1c85",
+      "text": "しゅうまつ"
+    },
+    {
+      "sha256": "3253ef468335df04cd2261ac6bb0fbd21eff43d06fe7d912fdc81f8554d3e98d",
+      "text": "ことし"
+    },
+    {
+      "sha256": "5b14a15891a3796e803d16af323cf37090a67ccc4c746a20c31cd9f83bdf9581",
+      "text": "なんじ"
+    },
+    {
+      "sha256": "c186052d0f7347f1e68af09b7bd3610e6065576ba1a3b4b0fe8db4b3b44c1c22",
+      "text": "かいしゃ"
+    },
+    {
+      "sha256": "82bae538d2c2aabba703e8e01b19a5052e5922f47618783aae98d978a8d68572",
+      "text": "みせ"
+    },
+    {
+      "sha256": "6df2608c199a6d28377ef5cd656e5225f85ba31fac1e5c4bbc78ed1437a08f87",
+      "text": "こうえん"
+    },
+    {
+      "sha256": "e1acc6ebfed9b707cdb9992f0b55cc0c3bc15156b97fac5f0c8570a043d4a524",
+      "text": "みち"
+    },
+    {
+      "sha256": "3e027e9f10561caa50dbda2978f4e57865dfa404981dc2afd4a2eb96d2de83a3",
+      "text": "たべる"
+    },
+    {
+      "sha256": "49f11c7d8e766b08d58ba6d966851f62ffb4a8ea439870882632b0abd8f88a2f",
+      "text": "のむ"
+    },
+    {
+      "sha256": "bd56adfc2fd4f3de0a3f0b8263001063857043592def651a683424077c9ecda1",
+      "text": "いく"
+    },
+    {
+      "sha256": "e7637f6e20f680344f0705c868045e5a619fc2241393fa1cad51eb52e582bccd",
+      "text": "くる"
+    },
+    {
+      "sha256": "adc57a7c6309b1723ff3b0bb4b44e3bde33fafc89751867cdb0b9f70e8e3ca03",
+      "text": "みる"
+    },
+    {
+      "sha256": "0aca72824b8966d649aff5eb88a0d1361f8f62dd16bd10c682876a8ab9ab931c",
+      "text": "はなす"
+    },
+    {
+      "sha256": "8706c91ddebd59289ce81ee52417e7c73ed7e5c0e40ca4899a3fb4c59cf14d4f",
+      "text": "かく"
+    },
+    {
+      "sha256": "5f262b6e2129f39c4e553585cc935a3020a15f27d63a12b80c1959788b244076",
+      "text": "かう"
+    },
+    {
+      "sha256": "728a0c291f69a189a6a488c361c5ebf80cc5a2da614b4e0e0aabc043d04df80e",
+      "text": "ねる"
+    },
+    {
+      "sha256": "dad36a1654c92b0abc0c98c5e488c0418a0c0b404b32c1f6068520e76c5c6ee4",
+      "text": "おきる"
+    },
+    {
+      "sha256": "569e083bc1891c5c9c45446b99fdf588d51698c30053cc1a9a0b3a26789016bb",
+      "text": "おおきい"
+    },
+    {
+      "sha256": "31f7cf1485ef353dd2687a506116b02d61dd4a93deefe175840caa1e782e67f4",
+      "text": "ちいさい"
+    },
+    {
+      "sha256": "94fa622957a3ba2a5278c58a059c4a9ccbf692cb16636f984ffa583f7932b1fe",
+      "text": "さむい"
+    },
+    {
+      "sha256": "f223b3aebba0fd0d8951fb4e8945564a4b34ad8848da259db3df278f4a3fca4d",
+      "text": "やすい"
+    },
+    {
+      "sha256": "55094920afddde4961c321ebdda984b5ce3245b5c1609635a66024cdaf36f5ce",
+      "text": "おいしい"
+    },
+    {
+      "sha256": "c8e79cdc2985a3ddd727957608c55e2f09b456207df1c93f30781382bc29d1af",
+      "text": "いい"
+    },
+    {
+      "sha256": "d7d284ef6d4d565a0e6798a9131f92dc026e39b90e7ae32511a680797246debd",
+      "text": "わるい"
+    },
+    {
+      "sha256": "1d3644aa565ca2049f615df26c92c42e104d66c67c6b4e05f0e5ce4f588cb6a9",
+      "text": "あたらしい"
+    },
+    {
+      "sha256": "c4a3e740d89ad497291bb804c42757e8cfb6b779693d29c749505bbd5edb48a5",
+      "text": "ふるい"
+    },
+    {
+      "sha256": "02c450915ff19e21836db3a09a55a6ceb2edceed16c6c042beccb85555be5440",
+      "text": "たのしい"
+    },
+    {
+      "sha256": "90cd87d006829630f943f93bcb9a6e336afa13af4991ffeb9c7151b28bb9e40f",
+      "text": "どこ"
+    },
+    {
+      "sha256": "bb855b2edb8fa2185f19b0c54cefbc031e4013be95930a8945acc64820df58fc",
+      "text": "いつ"
+    },
+    {
+      "sha256": "fdf2c44a8af6990671ab5c2ad7be868efcc580bbb0c21d736f87c93279693a69",
+      "text": "いくら"
+    },
+    {
+      "sha256": "009b9f874df5741c7763356f2167de9c0a3ee84d8d988c6025a750a326270735",
+      "text": "どれ"
+    },
+    {
+      "sha256": "d1a5f020535e98da1fa6ebb5eaacac254bbc4d0f338d8e23f7949fd4505f59ce",
+      "text": "どう"
+    },
+    {
+      "sha256": "92c867289afe1c0a5330998f20f9408d2c9dae9cdf7cc32f90ca6b29823742f2",
+      "text": "どうして"
+    },
+    {
+      "sha256": "f0b5ecd06b9a3cd1474acde81f4155b28c403f774164d93fda3e6f30fa170589",
+      "text": "これ"
+    },
+    {
+      "sha256": "b3de9c302b3aa57928cc35517c092e2cfa90df7d858374f5299779f2fafad6d1",
+      "text": "それ"
+    },
+    {
+      "sha256": "c3fc1fc547e5003078b99187395305f408578a2ada217421c2e5aee143cba715",
+      "text": "あれ"
+    },
+    {
+      "sha256": "ff267cf7f05cfe5afeb91846a6afc6d792644d808a0cd2d56989c44e6fa6a8ff",
+      "text": "ここ"
     }
   ]
 }
