@@ -112,7 +112,7 @@ public final class FreeInputEngine {
         if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
         HttpURLConnection connection=(HttpURLConnection)new URL(url).openConnection();call.connection=connection;
         try{
-            connection.setConnectTimeout(7000);connection.setReadTimeout(10000);connection.setRequestProperty("User-Agent","TravelHitokoto/0.2.8");
+            connection.setConnectTimeout(7000);connection.setReadTimeout(10000);connection.setRequestProperty("User-Agent","TravelHitokoto/0.2.9");
             int code=connection.getResponseCode();if(code==429)throw new ApiFailure("오늘 번역 서비스의 이용 한도에 도달했어요. 저장된 문장은 계속 쓸 수 있어요.");if(code!=200)throw new ApiFailure("번역 서비스에 연결하지 못했어요. 잠시 후 다시 눌러 주세요.");
             ByteArrayOutputStream body=new ByteArrayOutputStream();try(InputStream in=connection.getInputStream()){byte[] buffer=new byte[4096];for(int n;(n=in.read(buffer))!=-1;){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();if(body.size()+n>256*1024)throw new IOException("response too large");body.write(buffer,0,n);}}
             JSONObject data=new JSONObject(body.toString("UTF-8"));int status=data.optInt("responseStatus",500);

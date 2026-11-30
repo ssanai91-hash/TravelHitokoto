@@ -165,9 +165,9 @@ public final class HomeActivity extends Activity {
         lv0.addView(text("Lv 0  문자와 소리",19,INK,true));gap(lv0,2);lv0.addView(text("히라가나·가타카나, 탁음·요음",13,MUTED,false));gap(lv0,8);
         int next=nextLesson();
         for(int i=0;i<lessonTotal();i++){
-            final int index=i;boolean done=progress.isDone(lessonKey(i)),open=done||i==next;
+            final int index=i;boolean done=progress.isDone(lessonKey(i)),open=true;
             LinearLayout r=row();r.setPadding(dp(4),0,dp(4),0);
-            r.addView(text(lessonName(i),16,open?INK:MUTED,open&&!done),new LinearLayout.LayoutParams(0,-2,1));
+            r.addView(text(lessonName(i),16,INK,i==next),new LinearLayout.LayoutParams(0,-2,1));
             r.addView(text(done?"완료":i==next?"다음":"",14,GREEN,true));
             if(open)click(r,SAGE,10,0,()->startLesson(index));
             lv0.addView(r,new LinearLayout.LayoutParams(-1,dp(44)));
@@ -205,7 +205,7 @@ public final class HomeActivity extends Activity {
     }
     private int countDone(){int n=0;for(int i=0;i<lessonTotal();i++)if(progress.isDone(lessonKey(i)))n++;return n;}
     private void showInfo(){
-        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.8\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
+        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.9\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
     }
 
     // ---- lesson: look at each sound, then a short quiz ----
@@ -296,7 +296,7 @@ public final class HomeActivity extends Activity {
     }
     private void startWriting(int script){
         List<Kana> pool=learnedKana(script);
-        if(pool.isEmpty()){android.widget.Toast.makeText(this,"레슨을 하나 끝내면 쓰기 연습이 열려요.",android.widget.Toast.LENGTH_SHORT).show();return;}
+        if(pool.isEmpty())pool=new ArrayList<>(Kana.all(script));
         java.util.Collections.shuffle(pool,random);
         writeStep(new ArrayList<>(pool.subList(0,Math.min(WRITE_ROUND,pool.size()))),0,0);
     }
