@@ -2,6 +2,45 @@ import kr.travel.hitokoto.*;
 import java.util.*;
 public class TravelTests {
     static void eq(Object got,Object expected){if(!Objects.equals(got,expected))throw new AssertionError(got+" != "+expected);}
+    /** Lv 0 learning mode: kana table, review boxes, progress round trip, quiz fairness. */
+    static void learningTests(){
+        eq(Kana.all(Kana.HIRAGANA).size(),104);eq(Kana.all(Kana.KATAKANA).size(),104);
+        eq(Kana.byId("h:あ").ko,"아");eq(Kana.byId("k:あ").glyph(),"ア");eq(Kana.byId("h:きゃ").other(),"キャ");eq(Kana.byId("k:ん").ko,"응");
+        eq(Kana.byId("h:は").audio(),"ハ");eq(Kana.byId("k:は").audio(),"ハ");eq(Kana.byId("h:あ").audio(),"あ");
+        Set<String> ids=new HashSet<>();
+        for(Kana k:Kana.all(Kana.HIRAGANA)){if(!ids.add(k.id()))throw new AssertionError("duplicate kana "+k.id());if(k.ko.isEmpty())throw new AssertionError("no sound "+k.id());}
+        for(int script=0;script<2;script++){
+            Set<String> covered=new HashSet<>();
+            for(int n=0;n<Kana.lessonCount();n++){List<Kana> lesson=Kana.lesson(script,n);if(lesson.size()<3||lesson.size()>10)throw new AssertionError("lesson size "+n);for(Kana k:lesson)if(!covered.add(k.id()))throw new AssertionError("taught twice "+k.id());}
+            eq(covered.size(),104);
+        }
+        eq(Kana.upTo(Kana.HIRAGANA,0).size(),5);eq(Kana.upTo(Kana.KATAKANA,Kana.lessonCount()-1).size(),104);
+        eq(Srs.nextBox(0,true),1);eq(Srs.nextBox(3,true),4);eq(Srs.nextBox(5,true),5);eq(Srs.nextBox(4,false),1);eq(Srs.interval(1),1);eq(Srs.interval(5),16);
+        Progress p=new Progress();
+        p.answer("h:あ",true,100);p.answer("h:あ",true,101);p.answer("h:い",false,100);p.answer("h:い",false,100);p.answer("k:ア",true,100);p.markDone("h1");
+        eq(p.entry("h:あ").box,2);eq(p.entry("h:あ").due,103);eq(p.entry("h:い").box,1);eq(p.learned(),3);
+        eq(p.due(101,10),Arrays.asList("h:い","k:ア"));eq(p.due(101,1).size(),1);eq(p.weak(5),Arrays.asList("h:い"));
+        Progress back=Progress.parse(p.serialize());
+        eq(back.serialize(),p.serialize());eq(back.isDone("h1"),true);eq(back.isDone("h2"),false);eq(back.entry("h:い").wrong,2);
+        eq(Progress.parse("garbage|x\ne|h:あ|x|1|1|1\n").learned(),0);
+        for(int seed=0;seed<200;seed++)for(int script=0;script<2;script++){
+            List<Kana> targets=Kana.lesson(script,seed%Kana.lessonCount());
+            List<Quiz.Question> qs=Quiz.build(targets,Kana.upTo(script,seed%Kana.lessonCount()),10,new Random(seed));
+            eq(qs.size(),10);
+            for(Quiz.Question q:qs){
+                eq(q.options.size(),4);eq(new HashSet<>(q.options).size(),4);
+                String right=q.type==Quiz.LISTEN?q.kana.glyph():q.kana.ko;eq(q.options.get(q.answer),right);
+                for(int i=0;i<4;i++){
+                    if(i==q.answer)continue;
+                    Kana wrong=q.type==Quiz.LISTEN?kanaOfGlyph(script,q.options.get(i)):null;
+                    if(wrong!=null&&wrong.ko.equals(q.kana.ko))throw new AssertionError("ambiguous options for "+q.kana.id());
+                    if(q.type==Quiz.SEE&&q.options.get(i).equals(q.kana.ko))throw new AssertionError("duplicate sound for "+q.kana.id());
+                }
+            }
+        }
+    }
+    private static Kana kanaOfGlyph(int script,String glyph){for(Kana k:Kana.all(script))if(k.glyph().equals(glyph))return k;return null;}
+
     public static void main(String[] args){
         Phrase beer=Catalog.find("beer");
         eq(beer.korean(3),"생맥주 3잔 주세요");
@@ -37,6 +76,7 @@ public class TravelTests {
             boolean found=false;for(Phrase p:Catalog.ALL)if(p.matches(search[0])&&(p.ko+p.groups).replace(" ","").contains(search[1])){found=true;break;}
             if(!found)throw new AssertionError("search: "+search[0]);
         }
+        learningTests();
         System.out.println("Passed: counter pronunciation, limits, quantity-specific favorites, catalog integrity ("+Catalog.ALL.size()+" entries)");
     }
 }

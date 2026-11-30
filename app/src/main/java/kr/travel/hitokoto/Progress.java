@@ -1,0 +1,68 @@
+package kr.travel.hitokoto;
+
+import java.util.*;
+
+/** What the learner has studied: per-item review state plus completed lessons. Plain text so it can be exported. */
+public final class Progress {
+    public static final class Entry {
+        public int box,due,right,wrong;
+    }
+
+    private final Map<String,Entry> items=new LinkedHashMap<>();
+    private final Set<String> done=new LinkedHashSet<>();
+
+    /** Days since 1970-01-01 in the device's time zone. */
+    public static int today(){
+        long now=System.currentTimeMillis();return (int)Math.floorDiv(now+TimeZone.getDefault().getOffset(now),86400000L);
+    }
+
+    public Entry entry(String id){return items.get(id);}
+    public int learned(){int n=0;for(Entry e:items.values())if(e.box>=1)n++;return n;}
+
+    public void answer(String id,boolean right,int today){
+        Entry e=items.get(id);if(e==null){e=new Entry();items.put(id,e);}
+        e.box=Srs.nextBox(e.box,right);e.due=today+Srs.interval(e.box);
+        if(right)e.right++;else e.wrong++;
+    }
+
+    /** Items due today or earlier, most overdue first. */
+    public List<String> due(int today,int limit){
+        List<Map.Entry<String,Entry>> list=new ArrayList<>();
+        for(Map.Entry<String,Entry> e:items.entrySet())if(e.getValue().box>=1&&e.getValue().due<=today)list.add(e);
+        list.sort(Comparator.comparingInt(e->e.getValue().due));
+        List<String> out=new ArrayList<>();for(Map.Entry<String,Entry> e:list){if(out.size()>=limit)break;out.add(e.getKey());}
+        return out;
+    }
+
+    /** Items answered wrong more often than right, worst first. */
+    public List<String> weak(int limit){
+        List<Map.Entry<String,Entry>> list=new ArrayList<>();
+        for(Map.Entry<String,Entry> e:items.entrySet())if(e.getValue().wrong>e.getValue().right)list.add(e);
+        list.sort((a,b)->(b.getValue().wrong-b.getValue().right)-(a.getValue().wrong-a.getValue().right));
+        List<String> out=new ArrayList<>();for(Map.Entry<String,Entry> e:list){if(out.size()>=limit)break;out.add(e.getKey());}
+        return out;
+    }
+
+    public boolean isDone(String key){return done.contains(key);}
+    public void markDone(String key){done.add(key);}
+
+    public String serialize(){
+        StringBuilder out=new StringBuilder();
+        for(Map.Entry<String,Entry> e:items.entrySet()){Entry v=e.getValue();out.append("e|").append(e.getKey()).append('|').append(v.box).append('|').append(v.due).append('|').append(v.right).append('|').append(v.wrong).append('\n');}
+        for(String key:done)out.append("d|").append(key).append('\n');
+        return out.toString();
+    }
+
+    public static Progress parse(String text){
+        Progress p=new Progress();
+        if(text==null)return p;
+        for(String line:text.split("\n")){
+            String[] f=line.split("\\|");
+            try{
+                if(f.length==6&&f[0].equals("e")){Entry e=new Entry();e.box=Integer.parseInt(f[2]);e.due=Integer.parseInt(f[3]);e.right=Integer.parseInt(f[4]);e.wrong=Integer.parseInt(f[5]);p.items.put(f[1],e);}
+                else if(f.length==2&&f[0].equals("d"))p.done.add(f[1]);
+            }catch(NumberFormatException ignored){}
+        }
+        return p;
+    }
+}

@@ -1,0 +1,298 @@
+package kr.travel.hitokoto;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Japanese study home: Today / Learn / More. Lv 0 (kana) is playable in this version;
+ * the travel phrasebook stays reachable from More as the original MainActivity.
+ */
+public final class HomeActivity extends Activity {
+    private static final int BG=Color.rgb(246,243,236),GREEN=Color.rgb(29,85,69),INK=Color.rgb(30,43,35),MUTED=Color.rgb(105,108,97),LINE=Color.rgb(213,213,197),SAGE=Color.rgb(229,234,216),RIGHT=Color.rgb(213,224,192),WRONG=Color.rgb(240,214,205);
+    private static final int REVIEW_ROUND=12,LESSON_QUESTIONS=8,CHECK_QUESTIONS=20,PASS_LESSON=80,PASS_CHECK=90;
+    private static final String GATE="gate0";
+
+    private SharedPreferences prefs;
+    private Progress progress;
+    private Speech speech;
+    private final Random random=new Random();
+    private LinearLayout content,bar;
+    private int tab;
+
+    // Current quiz run.
+    private List<Quiz.Question> questions;
+    private int position,correct;
+    private boolean answered;
+    private String quizTitle;
+    private QuizDone onDone;
+    private interface QuizDone{void finish(int percent);}
+
+    @Override protected void onCreate(Bundle state){
+        super.onCreate(state);
+        getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
+        prefs=getSharedPreferences("learn",MODE_PRIVATE);progress=Progress.parse(prefs.getString("progress",""));
+        speech=new Speech(this,()->{});
+        FrameLayout shell=new FrameLayout(this);shell.setBackgroundColor(BG);
+        LinearLayout root=column();root.setBackgroundColor(BG);root.setPadding(dp(16),dp(8),dp(16),dp(4));
+        content=column();root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+        bar=row();bar.setPadding(dp(3),dp(3),dp(3),dp(3));bar.setBackground(shape(BG,25,LINE));
+        root.addView(bar,new LinearLayout.LayoutParams(-1,dp(48)));
+        shell.addView(root,new FrameLayout.LayoutParams(-1,-1));
+        if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
+        else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        shell.setOnApplyWindowInsetsListener((v,insets)->{
+            if(Build.VERSION.SDK_INT>=30){android.graphics.Insets b=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(b.left,b.top,b.right,b.bottom);}
+            else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        setContentView(shell);
+        showTab(0);
+    }
+    @Override protected void onDestroy(){if(speech!=null)speech.destroy();super.onDestroy();}
+    @Override protected void onPause(){if(speech!=null)speech.stop();super.onPause();}
+    @Override public void onBackPressed(){if(questions!=null||bar.getVisibility()==View.GONE){questions=null;showTab(tab);}else super.onBackPressed();}
+
+    // ---- small view helpers ----
+    private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
+    private TextView text(String s,float size,int color,boolean bold){
+        TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setIncludeFontPadding(false);
+        if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;
+    }
+    private GradientDrawable shape(int color,float radius,int stroke){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;}
+    private void click(View v,int color,float radius,int border,Runnable action){v.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(35,29,85,69)),shape(color,radius,border),null));v.setClickable(true);v.setOnClickListener(x->action.run());}
+    private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
+    private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
+    private void gap(LinearLayout to,int h){to.addView(new View(this),new LinearLayout.LayoutParams(1,dp(h)));}
+    private TextView button(String label,boolean primary,Runnable action){
+        TextView b=text(label,17,primary?Color.WHITE:GREEN,true);b.setGravity(Gravity.CENTER);b.setMinHeight(dp(52));b.setPadding(dp(16),dp(10),dp(16),dp(10));
+        click(b,primary?GREEN:BG,26,primary?0:LINE,action);return b;
+    }
+    private LinearLayout card(String title,String sub){
+        LinearLayout c=column();c.setPadding(dp(18),dp(16),dp(18),dp(16));c.setBackground(shape(SAGE,18,0));
+        c.addView(text(title,19,INK,true));if(sub!=null){gap(c,4);c.addView(text(sub,14,MUTED,false));}return c;
+    }
+    private void put(LinearLayout to,View v,int topGap){to.addView(v,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)v.getLayoutParams();lp.topMargin=dp(topGap);}
+
+    // ---- tabs ----
+    private void showTab(int which){
+        tab=which;questions=null;if(speech!=null)speech.stop();
+        bar.setVisibility(View.VISIBLE);bar.removeAllViews();
+        String[] labels={"오늘","배우기","더보기"};
+        for(int i=0;i<3;i++){
+            final int target=i;TextView b=text(labels[i],16,tab==i?Color.WHITE:MUTED,true);b.setGravity(Gravity.CENTER);
+            click(b,tab==i?GREEN:BG,23,0,()->showTab(target));bar.addView(b,new LinearLayout.LayoutParams(0,-1,1));
+        }
+        content.removeAllViews();
+        View body=tab==0?todayView():tab==1?learnView():moreView();
+        content.addView(body,new LinearLayout.LayoutParams(-1,-1));
+    }
+    private View scroll(LinearLayout inner){ScrollView s=new ScrollView(this);s.setFillViewport(true);s.setVerticalScrollBarEnabled(false);s.addView(inner);return s;}
+    private LinearLayout page(String title){
+        LinearLayout c=column();c.setPadding(0,dp(8),0,dp(12));
+        TextView t=text(title,26,INK,true);t.setPadding(0,0,0,dp(8));c.addView(t);return c;
+    }
+
+    // ---- lessons: 16 per script, hiragana first ----
+    private static int lessonTotal(){return Kana.lessonCount()*2;}
+    private static int lessonScript(int index){return index<Kana.lessonCount()?Kana.HIRAGANA:Kana.KATAKANA;}
+    private static int lessonNumber(int index){return index%Kana.lessonCount();}
+    private static String lessonKey(int index){return (lessonScript(index)==Kana.KATAKANA?"k":"h")+(lessonNumber(index)+1);}
+    private static String lessonName(int index){return (lessonScript(index)==Kana.KATAKANA?"가타카나 ":"히라가나 ")+Kana.lessonTitle(lessonNumber(index));}
+    private int nextLesson(){for(int i=0;i<lessonTotal();i++)if(!progress.isDone(lessonKey(i)))return i;return -1;}
+    private boolean allLessonsDone(){return nextLesson()<0;}
+    private void save(){prefs.edit().putString("progress",progress.serialize()).apply();}
+
+    private View todayView(){
+        LinearLayout c=page("오늘의 학습");
+        int due=progress.due(Progress.today(),REVIEW_ROUND).size();
+        LinearLayout review=card("복습",due>0?due+"개 글자가 기다려요":"오늘 복습할 글자가 없어요");
+        if(due>0){put(review,button("복습 시작",true,this::startReview),12);}
+        put(c,review,0);
+        int next=nextLesson();
+        LinearLayout lesson;
+        if(next>=0){lesson=card("이어서 배우기",lessonName(next));put(lesson,button("레슨 시작",due==0,()->startLesson(next)),12);}
+        else if(!progress.isDone(GATE)){lesson=card("Lv 0 점검","모든 글자를 배웠어요. 20문제 중 18문제를 맞히면 통과예요.");put(lesson,button("점검 시작",true,this::startCheck),12);}
+        else lesson=card("Lv 0 완료","다음 단계(Lv 1 첫 단어와 인사)는 곧 열려요.");
+        put(c,lesson,12);
+        int total=Kana.all(Kana.HIRAGANA).size()+Kana.all(Kana.KATAKANA).size();
+        TextView stat=text("익힌 글자 "+progress.learned()+" / "+total,14,MUTED,false);stat.setPadding(dp(4),0,0,0);put(c,stat,16);
+        return scroll(c);
+    }
+
+    private View learnView(){
+        LinearLayout c=page("배우기");
+        LinearLayout lv0=column();lv0.setPadding(dp(16),dp(14),dp(16),dp(8));lv0.setBackground(shape(SAGE,18,0));
+        lv0.addView(text("Lv 0  문자와 소리",19,INK,true));gap(lv0,2);lv0.addView(text("히라가나·가타카나, 탁음·요음",13,MUTED,false));gap(lv0,8);
+        int next=nextLesson();
+        for(int i=0;i<lessonTotal();i++){
+            final int index=i;boolean done=progress.isDone(lessonKey(i)),open=done||i==next;
+            LinearLayout r=row();r.setPadding(dp(4),0,dp(4),0);
+            r.addView(text(lessonName(i),16,open?INK:MUTED,open&&!done),new LinearLayout.LayoutParams(0,-2,1));
+            r.addView(text(done?"완료":i==next?"다음":"",14,GREEN,true));
+            if(open)click(r,SAGE,10,0,()->startLesson(index));
+            lv0.addView(r,new LinearLayout.LayoutParams(-1,dp(44)));
+        }
+        if(allLessonsDone()&&!progress.isDone(GATE))put(lv0,button("Lv 0 점검",true,this::startCheck),8);
+        put(c,lv0,0);
+        String[][] later={{"Lv 1  첫 단어와 인사","4주"},{"Lv 2  기본 문장","8주"},{"Lv 3  일상 회화","4개월"},{"Lv 4  자연스러운 말투","4개월"},{"Lv 5  폭넓은 대화","6개월"},{"Lv 6  현지인 수준","상시"}};
+        for(String[] level:later){
+            LinearLayout r=row();r.setPadding(dp(16),0,dp(16),0);r.setBackground(shape(BG,14,LINE));
+            r.addView(text(level[0],16,MUTED,false),new LinearLayout.LayoutParams(0,-2,1));r.addView(text("준비 중 · "+level[1],13,MUTED,false));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48));lp.topMargin=dp(8);c.addView(r,lp);
+        }
+        return scroll(c);
+    }
+
+    private View moreView(){
+        LinearLayout c=page("더보기");
+        put(c,moreRow("여행 문장","주문·질문 문장을 골라 바로 말하기",()->startActivity(new Intent(this,MainActivity.class))),0);
+        put(c,moreRow("내 기록","익힌 글자와 약한 글자 보기, 복사하기",this::showRecord),10);
+        put(c,moreRow("앱 정보","버전과 음성 크레딧",this::showInfo),10);
+        return scroll(c);
+    }
+    private View moreRow(String title,String sub,Runnable action){LinearLayout c=card(title,sub);click(c,SAGE,18,0,action);return c;}
+
+    private void showRecord(){
+        int total=Kana.all(Kana.HIRAGANA).size()+Kana.all(Kana.KATAKANA).size();
+        StringBuilder s=new StringBuilder("일본어 학습 기록\nLv 0: 레슨 ").append(countDone()).append("/").append(lessonTotal()).append(", 익힌 글자 ").append(progress.learned()).append("/").append(total);
+        s.append("\n복습 대기 ").append(progress.due(Progress.today(),999).size()).append("개");
+        List<String> weak=progress.weak(8);
+        if(!weak.isEmpty()){s.append("\n약한 글자: ");for(int i=0;i<weak.size();i++){Kana k=Kana.byId(weak.get(i));if(k!=null)s.append(i>0?", ":"").append(k.glyph()).append("(").append(k.ko).append(")");}}
+        final String summary=s.toString();
+        new android.app.AlertDialog.Builder(this).setTitle("내 기록").setMessage(summary).setPositiveButton("복사",(d,w)->{
+            ((ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("일본어 학습 기록",summary));
+        }).setNegativeButton("닫기",null).show();
+    }
+    private int countDone(){int n=0;for(int i=0;i<lessonTotal();i++)if(progress.isDone(lessonKey(i)))n++;return n;}
+    private void showInfo(){
+        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.0\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
+    }
+
+    // ---- lesson: look at each sound, then a short quiz ----
+    private void startLesson(int index){
+        List<Kana> sounds=Kana.lesson(lessonScript(index),lessonNumber(index));
+        showSound(index,sounds,0);
+    }
+    private void showSound(int index,List<Kana> sounds,int k){
+        bar.setVisibility(View.GONE);content.removeAllViews();
+        Kana kana=sounds.get(k);
+        LinearLayout c=column();c.setGravity(Gravity.CENTER_HORIZONTAL);c.setPadding(0,dp(8),0,dp(12));
+        TextView head=text(lessonName(index)+"  "+(k+1)+" / "+sounds.size(),14,MUTED,true);head.setGravity(Gravity.CENTER);c.addView(head,new LinearLayout.LayoutParams(-1,dp(32)));
+        LinearLayout face=column();face.setGravity(Gravity.CENTER);face.setBackground(shape(SAGE,24,0));
+        TextView glyph=text(kana.glyph(),96,GREEN,true);glyph.setGravity(Gravity.CENTER);glyph.setTextLocale(java.util.Locale.JAPAN);face.addView(glyph);gap(face,6);
+        TextView other=text(kana.other(),24,MUTED,false);other.setGravity(Gravity.CENTER);other.setTextLocale(java.util.Locale.JAPAN);face.addView(other);gap(face,14);
+        TextView sound=text(kana.ko,34,INK,true);sound.setGravity(Gravity.CENTER);face.addView(sound);
+        c.addView(face,new LinearLayout.LayoutParams(-1,0,1));
+        gap(c,10);c.addView(button("다시 듣기",false,()->speech.speak(kana.audio(),false)),new LinearLayout.LayoutParams(-1,dp(52)));gap(c,8);
+        boolean last=k==sounds.size()-1;
+        c.addView(button(last?"퀴즈 시작":"다음",true,()->{if(last)startLessonQuiz(index,sounds);else showSound(index,sounds,k+1);}),new LinearLayout.LayoutParams(-1,dp(52)));
+        content.addView(c,new LinearLayout.LayoutParams(-1,-1));
+        speech.speak(kana.audio(),false);
+    }
+    private void startLessonQuiz(int index,List<Kana> sounds){
+        int script=lessonScript(index);
+        List<Kana> pool=Kana.upTo(script,lessonNumber(index));
+        beginQuiz(lessonName(index)+" 퀴즈",Quiz.build(sounds,pool,Math.max(LESSON_QUESTIONS,sounds.size()),random),percent->{
+            boolean pass=percent>=PASS_LESSON;
+            if(pass){progress.markDone(lessonKey(index));save();}
+            showResult(pass?"레슨 완료":"한 번 더 해 볼까요?",percent,pass?"다음 레슨을 시작해요.":PASS_LESSON+"% 이상 맞히면 완료예요.",pass,()->{int next=nextLesson();if(pass&&next>=0)startLesson(next);else showTab(tab);},()->startLesson(index));
+        });
+    }
+
+    // ---- review and Lv 0 check ----
+    private void startReview(){
+        List<Kana> targets=new ArrayList<>(),pool=new ArrayList<>();
+        for(String id:progress.due(Progress.today(),REVIEW_ROUND)){Kana k=Kana.byId(id);if(k!=null)targets.add(k);}
+        if(targets.isEmpty()){showTab(tab);return;}
+        for(Kana k:targets)pool.addAll(Kana.upTo(k.script,Kana.lessonCount()-1));
+        beginQuiz("복습",Quiz.build(targets,pool,targets.size(),random),percent->showResult("복습 끝",percent,"틀린 글자는 내일 다시 나와요.",true,()->showTab(0),null));
+    }
+    private void startCheck(){
+        List<Kana> all=new ArrayList<>(Kana.all(Kana.HIRAGANA));all.addAll(Kana.all(Kana.KATAKANA));
+        List<Kana> targets=new ArrayList<>(all);java.util.Collections.shuffle(targets,random);
+        beginQuiz("Lv 0 점검",Quiz.build(targets.subList(0,CHECK_QUESTIONS),all,CHECK_QUESTIONS,random),percent->{
+            boolean pass=percent>=PASS_CHECK;if(pass){progress.markDone(GATE);save();}
+            showResult(pass?"Lv 0 통과":"조금 더 연습해요",percent,pass?"Lv 1은 다음 업데이트에서 열려요.":"복습을 하고 다시 도전해 보세요.",pass,()->showTab(0),pass?null:this::startCheck);
+        });
+    }
+
+    // ---- quiz engine ----
+    private void beginQuiz(String title,List<Quiz.Question> list,QuizDone done){
+        questions=list;position=0;correct=0;quizTitle=title;onDone=done;bar.setVisibility(View.GONE);showQuestion();
+    }
+    private void showQuestion(){
+        content.removeAllViews();answered=false;
+        Quiz.Question q=questions.get(position);
+        LinearLayout c=column();c.setPadding(0,dp(8),0,dp(12));
+        TextView head=text(quizTitle+"  "+(position+1)+" / "+questions.size(),14,MUTED,true);head.setGravity(Gravity.CENTER);c.addView(head,new LinearLayout.LayoutParams(-1,dp(32)));
+        LinearLayout prompt=column();prompt.setGravity(Gravity.CENTER);prompt.setBackground(shape(SAGE,24,0));
+        if(q.type==Quiz.LISTEN){
+            TextView ask=text("소리를 듣고 글자를 고르세요",18,INK,true);ask.setGravity(Gravity.CENTER);prompt.addView(ask);gap(prompt,16);
+            prompt.addView(button("다시 듣기",false,()->speech.speak(q.kana.audio(),false)),new LinearLayout.LayoutParams(dp(180),dp(52)));
+        }else{
+            TextView ask=text("이 글자의 소리는?",16,MUTED,true);ask.setGravity(Gravity.CENTER);prompt.addView(ask);gap(prompt,8);
+            TextView glyph=text(q.kana.glyph(),84,GREEN,true);glyph.setGravity(Gravity.CENTER);glyph.setTextLocale(java.util.Locale.JAPAN);prompt.addView(glyph);
+        }
+        c.addView(prompt,new LinearLayout.LayoutParams(-1,0,1));gap(c,12);
+        final List<TextView> choices=new ArrayList<>();
+        LinearLayout[] rows={row(),row()};
+        for(int i=0;i<q.options.size();i++){
+            final int choice=i;TextView o=text(q.options.get(i),q.type==Quiz.LISTEN?34:26,INK,true);o.setGravity(Gravity.CENTER);
+            if(q.type==Quiz.LISTEN)o.setTextLocale(java.util.Locale.JAPAN);
+            click(o,BG,18,LINE,()->answer(q,choice,choices));choices.add(o);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(72),1);lp.setMargins(dp(4),dp(4),dp(4),dp(4));rows[i/2].addView(o,lp);
+        }
+        c.addView(rows[0],new LinearLayout.LayoutParams(-1,-2));c.addView(rows[1],new LinearLayout.LayoutParams(-1,-2));
+        content.addView(c,new LinearLayout.LayoutParams(-1,-1));
+        if(q.type==Quiz.LISTEN)speech.speak(q.kana.audio(),false);
+    }
+    private void answer(Quiz.Question q,int choice,List<TextView> choices){
+        if(answered)return;answered=true;
+        boolean right=choice==q.answer;if(right)correct++;
+        progress.answer(q.kana.id(),right,Progress.today());save();
+        for(int i=0;i<choices.size();i++){
+            if(i==q.answer)click(choices.get(i),RIGHT,18,GREEN,()->{});
+            else if(i==choice)click(choices.get(i),WRONG,18,LINE,()->{});
+        }
+        if(!right)speech.speak(q.kana.audio(),false);
+        LinearLayout parent=(LinearLayout)content.getChildAt(0);
+        boolean last=position==questions.size()-1;
+        TextView next=button(last?"결과 보기":"다음",true,()->{if(last){List<Quiz.Question> done=questions;questions=null;onDone.finish(Math.round(100f*correct/done.size()));}else{position++;showQuestion();}});
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(52));lp.topMargin=dp(8);parent.addView(next,lp);
+    }
+    private void showResult(String title,int percent,String note,boolean good,Runnable next,Runnable again){
+        content.removeAllViews();
+        LinearLayout c=column();c.setGravity(Gravity.CENTER_HORIZONTAL);c.setPadding(0,dp(8),0,dp(12));
+        LinearLayout face=column();face.setGravity(Gravity.CENTER);face.setPadding(dp(16),dp(16),dp(16),dp(16));face.setBackground(shape(good?RIGHT:SAGE,24,0));
+        TextView t=text(title,26,INK,true);t.setGravity(Gravity.CENTER);face.addView(t);gap(face,10);
+        TextView p=text(percent+"%",56,GREEN,true);p.setGravity(Gravity.CENTER);face.addView(p);gap(face,10);
+        TextView n=text(note,15,MUTED,false);n.setGravity(Gravity.CENTER);face.addView(n);
+        c.addView(face,new LinearLayout.LayoutParams(-1,0,1));gap(c,12);
+        if(again!=null){c.addView(button("다시 하기",false,again),new LinearLayout.LayoutParams(-1,dp(52)));gap(c,8);}
+        c.addView(button(good?"계속":"돌아가기",true,next),new LinearLayout.LayoutParams(-1,dp(52)));
+        content.addView(c,new LinearLayout.LayoutParams(-1,-1));
+    }
+}

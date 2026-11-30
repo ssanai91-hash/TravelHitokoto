@@ -15,6 +15,12 @@
 - 음성 크레딧과 NOTICE-VOICE.txt를 앱 정보와 소스에 유지한다. 기존 모든 음성 설정 값과 변조 캐시는 업데이트 후 제거한다. 즐겨찾기는 삭제하지 않는다.
 - 버전을 바꿀 때 AndroidManifest.xml, app/build.gradle, build_apk.py, 앱 정보, 문서를 함께 수정한다.
 
+## 0.2.0 일본어 학습 모드
+
+- 앱 방향: 여행과 무관하게 일본어 실력을 키운다(1~2년 목표). 시작 화면은 HomeActivity, 여행 문장 MainActivity는 더보기에서 연다. 모든 수정은 main 브랜치로만 한다.
+- 새 학습 콘텐츠도 VOICEVOX:玄野武宏 style 11 사전 생성 Ogg만 쓴다. 새 일본어 문자열은 ExportVoice에 추가하고, 단독으로 읽으면 조사로 합성되는 글자(は·へ)는 audio_query의 모라로 읽기를 확인한다.
+- 학습 로직(Kana·Srs·Progress·Quiz)은 Android 클래스를 쓰지 않는 순수 Java로 두고 TravelTests로 검사한다. 화면 코드는 HomeActivity에 둔다.
+
 ## 0.1.6 입력하기 탭
 
 - 탭 순서: 주문 / 질문 / 즐겨찾기 / 입력하기. 네 탭을 같은 줄에 넣는다.

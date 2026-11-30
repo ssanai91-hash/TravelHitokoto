@@ -11,6 +11,7 @@ public final class ExportVoice {
                 if(p.retail){texts.add(p.kana+"はありますか？");texts.add(p.kana+"はいくらですか？");}
             } else texts.add(p.spoken(1));
         }
+        for(Kana k:Kana.all(Kana.HIRAGANA))texts.add(k.audio());
         for(String t:texts)System.out.println(Base64.getEncoder().encodeToString(t.getBytes(StandardCharsets.UTF_8)));
     }
 }
