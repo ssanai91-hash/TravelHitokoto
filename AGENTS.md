@@ -15,6 +15,10 @@
 - 음성 크레딧과 NOTICE-VOICE.txt를 앱 정보와 소스에 유지한다. 기존 모든 음성 설정 값과 변조 캐시는 업데이트 후 제거한다. 즐겨찾기는 삭제하지 않는다.
 - 버전을 바꿀 때 AndroidManifest.xml, app/build.gradle, build_apk.py, 앱 정보, 문서를 함께 수정한다.
 
+## 0.2.1 글자 쓰기 연습
+
+- 필기 칸은 `WritingPad`, 화면 흐름은 HomeActivity(showWrite/startWriting). 자동 채점은 하지 않고 사용자가 정답을 겹쳐 보고 맞음/애매함/다시를 고른다. 획순 데이터를 넣으려면 라이선스 표기를 먼저 정한다.
+
 ## 0.2.0 일본어 학습 모드
 
 - 앱 방향: 여행과 무관하게 일본어 실력을 키운다(1~2년 목표). 시작 화면은 HomeActivity, 여행 문장 MainActivity는 더보기에서 연다. 모든 수정은 main 브랜치로만 한다.
