@@ -46,15 +46,22 @@ public final class SwipeLayout extends FrameLayout {
         }
     }
 
+    /**
+     * Reached when the touch started on a non-clickable area (no child took it, so onInterceptTouchEvent is
+     * never asked about the move) or after a child's touch was intercepted. Judge the swipe from the whole gesture.
+     */
     @Override public boolean onTouchEvent(MotionEvent e){
         switch(e.getActionMasked()){
-            case MotionEvent.ACTION_UP:
-                if(swiping){
-                    float dx=e.getX()-downX;swiping=false;
-                    final Runnable go=dx<-distance?onNext:dx>distance?onPrev:null;
+            case MotionEvent.ACTION_DOWN:downX=e.getX();downY=e.getY();return true;
+            case MotionEvent.ACTION_UP:{
+                float dx=e.getX()-downX,dy=e.getY()-downY;
+                boolean was=swiping;swiping=false;
+                if((was||tracking)&&Math.abs(dx)>distance&&Math.abs(dx)>Math.abs(dy)*1.5f){
+                    final Runnable go=dx<0?onNext:onPrev;
                     if(go!=null)post(go);
                 }
                 return true;
+            }
             case MotionEvent.ACTION_CANCEL:swiping=false;return true;
             default:return true;
         }
