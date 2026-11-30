@@ -66,23 +66,48 @@ public final class WritingPad extends View {
         canvas.drawRoundRect(box,radius,radius,border);
     }
 
+    /** Two-finger horizontal swipe on the pad: dir +1 = next (swipe left), -1 = previous (swipe right). */
+    public interface Swipe{void onSwipe(int dir);}
+    private Swipe swipe;
+    private boolean twoFingers,suppress;
+    private float twoStartX;
+    public void setSwipe(Swipe swipe){this.swipe=swipe;}
+    private float twoCenterX(MotionEvent e){return (e.getX(0)+e.getX(1))/2;}
+
     @Override public boolean onTouchEvent(MotionEvent e){
         float x=e.getX(),y=e.getY();
         switch(e.getActionMasked()){
             case MotionEvent.ACTION_DOWN:
+                suppress=false;twoFingers=false;
                 if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
                 current=new Path();current.moveTo(x,y);lastX=x;lastY=y;strokes.add(current);invalidate();return true;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if(e.getPointerCount()==2){
+                    if(current!=null){strokes.remove(current);current=null;invalidate();}
+                    twoFingers=true;suppress=true;twoStartX=twoCenterX(e);
+                }
+                return true;
             case MotionEvent.ACTION_MOVE:
+                if(suppress)return true;
                 if(current!=null){
                     for(int i=0;i<e.getHistorySize();i++){float hx=e.getHistoricalX(i),hy=e.getHistoricalY(i);current.quadTo(lastX,lastY,(hx+lastX)/2,(hy+lastY)/2);lastX=hx;lastY=hy;}
                     current.quadTo(lastX,lastY,(x+lastX)/2,(y+lastY)/2);lastX=x;lastY=y;invalidate();
                 }
                 return true;
+            case MotionEvent.ACTION_POINTER_UP:
+                if(twoFingers&&e.getPointerCount()==2){
+                    twoFingers=false;
+                    float dx=twoCenterX(e)-twoStartX;
+                    if(swipe!=null&&Math.abs(dx)>70*getResources().getDisplayMetrics().density)swipe.onSwipe(dx<0?1:-1);
+                }
+                return true;
             case MotionEvent.ACTION_UP:
-                if(current!=null){current.lineTo(x,y);current.rLineTo(0.01f,0);current=null;invalidate();performClick();}
+                if(current!=null&&!suppress){current.lineTo(x,y);current.rLineTo(0.01f,0);current=null;invalidate();performClick();}
+                current=null;suppress=false;twoFingers=false;
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 if(current!=null){strokes.remove(current);current=null;invalidate();}
+                suppress=false;twoFingers=false;
                 return true;
             default:return super.onTouchEvent(e);
         }
