@@ -205,7 +205,7 @@ public final class HomeActivity extends Activity {
     }
     private int countDone(){int n=0;for(int i=0;i<lessonTotal();i++)if(progress.isDone(lessonKey(i)))n++;return n;}
     private void showInfo(){
-        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.7\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
+        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.8\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
     }
 
     // ---- lesson: look at each sound, then a short quiz ----
@@ -223,7 +223,10 @@ public final class HomeActivity extends Activity {
         TextView other=text(kana.other(),24,MUTED,false);other.setGravity(Gravity.CENTER);other.setTextLocale(java.util.Locale.JAPAN);face.addView(other);gap(face,14);
         TextView sound=text(kana.ko,34,INK,true);sound.setGravity(Gravity.CENTER);face.addView(sound);
         addWordBlock(face,kana);
-        c.addView(face,new LinearLayout.LayoutParams(-1,0,1));
+        FrameLayout stage=new FrameLayout(this);stage.addView(face,new FrameLayout.LayoutParams(-1,-1));
+        FrameLayout.LayoutParams olp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);olp.setMargins(0,0,dp(14),dp(14));
+        stage.addView(originBadge(kana),olp);
+        c.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
         gap(c,10);
         LinearLayout tools=row();
         spread(tools,button("다시 듣기",false,()->speech.speak(kana.audio(),false)),button("써 보기",false,()->writeSound(index,sounds,k)));
@@ -233,6 +236,17 @@ public final class HomeActivity extends Activity {
         c.addView(button(last?"퀴즈 시작":"다음",true,goNext),new LinearLayout.LayoutParams(-1,dp(52)));
         show(c,goNext,k>0?()->showSound(index,sounds,k-1):null,null);
         speech.speak(kana.audio(),false);
+    }
+    /** Bottom-right chip: the kanji this letter comes from, with its Korean name, so the origin hints at the letter's shape. */
+    private View originBadge(Kana kana){
+        Origin o=Origin.of(kana);
+        LinearLayout box=column();box.setGravity(Gravity.CENTER_HORIZONTAL);box.setPadding(dp(14),dp(10),dp(14),dp(10));box.setBackground(shape(BG,16,LINE));
+        TextView label=text("유래 한자",11,MUTED,true);label.setGravity(Gravity.CENTER);box.addView(label);gap(box,2);
+        TextView kanji=text(o.kanji,o.kanji.length()>1?26:34,INK,true);kanji.setGravity(Gravity.CENTER);kanji.setTextLocale(java.util.Locale.JAPAN);box.addView(kanji);gap(box,2);
+        TextView gloss=text(o.gloss,13,GREEN,true);gloss.setGravity(Gravity.CENTER);box.addView(gloss);gap(box,3);
+        TextView note=text(o.note,11,MUTED,false);note.setGravity(Gravity.CENTER);box.addView(note);
+        box.setMinimumWidth(dp(120));
+        return box;
     }
     /** Example word with reading and meaning (tap to hear), plus a note for letters that are easy to misread. */
     private void addWordBlock(LinearLayout face,Kana kana){

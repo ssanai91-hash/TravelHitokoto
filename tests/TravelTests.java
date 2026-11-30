@@ -39,6 +39,15 @@ public class TravelTests {
         for(String t:Words.texts())if(t.isEmpty())throw new AssertionError("empty word text");
         eq(Words.texts().size(),new HashSet<>(Words.texts()).size());
         eq(Words.note(Kana.byId("h:は")).startsWith("조사"),true);eq(Words.note(Kana.byId("k:は")),null);eq(Words.note(Kana.byId("h:あ")),null);
+        // Origin kanji exist for every letter and are real kanji.
+        for(int script=0;script<2;script++)for(Kana k:Kana.all(script)){
+            Origin o=Origin.of(k);
+            if(o.kanji.isEmpty()||o.gloss.isEmpty()||o.note.isEmpty())throw new AssertionError("origin "+k.id());
+            for(char c:o.kanji.toCharArray())if(c!='·'&&!(c>=0x4E00&&c<=0x9FFF))throw new AssertionError("not kanji "+k.id()+" "+o.kanji);
+        }
+        eq(Origin.of(Kana.byId("h:あ")).kanji,"安");eq(Origin.of(Kana.byId("k:あ")).kanji,"阿");eq(Origin.of(Kana.byId("h:が")).kanji,"加");
+        eq(Origin.of(Kana.byId("h:ぱ")).kanji,"波");eq(Origin.of(Kana.byId("h:ぎゃ")).kanji,"幾·也");eq(Origin.of(Kana.byId("k:ぴょ")).kanji,"比·与");
+        eq(Origin.of(Kana.byId("k:が")).note.startsWith("カ"),true);
         // Same-day repeats never promote; the next day's review does. Writing never touches reading.
         Progress sd=new Progress();
         sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);
