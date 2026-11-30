@@ -42,11 +42,12 @@ public final class HomeActivity extends Activity {
     private Runnable backAction,quizNext;
     private LinearLayout quizPanel;
     private interface Flag{void set(boolean on);}
-    private interface Rate{void done(boolean right);}
+    /** 0 = right, 1 = unsure (counts as missed), 2 = write it again (no record). */
+    private interface Rate{void done(int result);}
 
     // Current quiz run.
     private List<Quiz.Question> questions;
-    private int position,correct;
+    private int position,correct,quizBase;
     private boolean answered;
     private String quizTitle;
     private QuizDone onDone;
@@ -150,7 +151,7 @@ public final class HomeActivity extends Activity {
         else lesson=card("Lv 0 완료","다음 단계(Lv 1 첫 단어와 인사)는 곧 열려요.");
         put(c,lesson,12);
         int total=Kana.all(Kana.HIRAGANA).size()+Kana.all(Kana.KATAKANA).size();
-        TextView stat=text("익힌 글자 "+progress.learned()+" / "+total,14,MUTED,false);stat.setPadding(dp(4),0,0,0);put(c,stat,16);
+        TextView stat=text("배운 글자 "+progress.learned()+" · 기억 확인 "+progress.confirmed()+" / "+total,14,MUTED,false);stat.setPadding(dp(4),0,0,0);put(c,stat,16);
         return scroll(c);
     }
 
@@ -193,7 +194,7 @@ public final class HomeActivity extends Activity {
 
     private void showRecord(){
         int total=Kana.all(Kana.HIRAGANA).size()+Kana.all(Kana.KATAKANA).size();
-        StringBuilder s=new StringBuilder("일본어 학습 기록\nLv 0: 레슨 ").append(countDone()).append("/").append(lessonTotal()).append(", 익힌 글자 ").append(progress.learned()).append("/").append(total);
+        StringBuilder s=new StringBuilder("일본어 학습 기록\nLv 0: 레슨 ").append(countDone()).append("/").append(lessonTotal()).append(", 배운 글자 ").append(progress.learned()).append(", 기억 확인 ").append(progress.confirmed()).append(" / ").append(total);
         s.append("\n복습 대기 ").append(progress.due(Progress.today(),999).size()).append("개");
         List<String> weak=progress.weak(8);
         if(!weak.isEmpty()){s.append("\n약한 글자: ");for(int i=0;i<weak.size();i++){Kana k=Kana.byId(weak.get(i));if(k!=null)s.append(i>0?", ":"").append(k.glyph()).append("(").append(k.ko).append(")");}}
@@ -204,7 +205,7 @@ public final class HomeActivity extends Activity {
     }
     private int countDone(){int n=0;for(int i=0;i<lessonTotal();i++)if(progress.isDone(lessonKey(i)))n++;return n;}
     private void showInfo(){
-        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.2\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
+        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.3\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
     }
 
     // ---- lesson: look at each sound, then a short quiz ----
@@ -279,7 +280,10 @@ public final class HomeActivity extends Activity {
             return;
         }
         Kana k=targets.get(i);
-        showWrite("글자 쓰기  "+(i+1)+" / "+targets.size(),k,false,ok->{progress.answer(k.id(),ok,Progress.today());save();writeStep(targets,i+1,right+(ok?1:0));},()->showTab(1),
+        showWrite("글자 쓰기  "+(i+1)+" / "+targets.size(),k,false,res->{
+            if(res==2){writeStep(targets,i,right);return;}
+            progress.answerWrite(k.id(),res==0,Progress.today());save();writeStep(targets,i+1,right+(res==0?1:0));
+        },()->showTab(1),
             ()->writeStep(targets,i+1,right),i>0?()->writeStep(targets,i-1,right):null);
     }
     /** rate==null: free practice with a back button. Otherwise the learner rates the result. */
@@ -305,9 +309,9 @@ public final class HomeActivity extends Activity {
             else spread(r3,button("돌아가기",true,()->{backAction=null;back.run();}));
             LinearLayout.LayoutParams l3=new LinearLayout.LayoutParams(-1,dp(52));l3.topMargin=dp(6);c.addView(r3,l3);
         }else{
-            TextView hint=text("정답과 겹쳐 본 뒤 골라요 · 밀어서 넘기면 기록 없이 건너뛰어요",13,MUTED,false);hint.setGravity(Gravity.CENTER);
+            TextView hint=text("애매함은 내일 복습에 나오고, 다시 쓰기는 같은 글자를 한 번 더 써요",13,MUTED,false);hint.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams hlp=new LinearLayout.LayoutParams(-1,-2);hlp.topMargin=dp(10);c.addView(hint,hlp);
-            LinearLayout r3=row();spread(r3,button("맞음",true,()->rate.done(true)),button("애매함",false,()->rate.done(false)),button("다시",false,()->rate.done(false)));
+            LinearLayout r3=row();spread(r3,button("맞음",true,()->rate.done(0)),button("애매함",false,()->rate.done(1)),button("다시 쓰기",false,()->rate.done(2)));
             LinearLayout.LayoutParams l3=new LinearLayout.LayoutParams(-1,dp(52));l3.topMargin=dp(6);c.addView(r3,l3);
         }
         show(c,next,prev,pad);
@@ -319,7 +323,7 @@ public final class HomeActivity extends Activity {
         for(String id:progress.due(Progress.today(),REVIEW_ROUND)){Kana k=Kana.byId(id);if(k!=null)targets.add(k);}
         if(targets.isEmpty()){showTab(tab);return;}
         for(Kana k:targets)pool.addAll(Kana.upTo(k.script,Kana.lessonCount()-1));
-        beginQuiz("복습",Quiz.build(targets,pool,targets.size(),random),percent->showResult("복습 끝",percent,"틀린 글자는 내일 다시 나와요.",true,()->showTab(0),null));
+        beginQuiz("복습",Quiz.build(targets,pool,targets.size(),random),percent->showResult("복습 끝",percent,"틀린 글자는 내일 다시 나와요. 하루에 여러 번 맞혀도 복습 간격은 하루에 한 번만 늘어요.",true,()->showTab(0),null));
     }
     private void startCheck(){
         List<Kana> all=new ArrayList<>(Kana.all(Kana.HIRAGANA));all.addAll(Kana.all(Kana.KATAKANA));
@@ -332,13 +336,13 @@ public final class HomeActivity extends Activity {
 
     // ---- quiz engine ----
     private void beginQuiz(String title,List<Quiz.Question> list,QuizDone done){
-        questions=list;position=0;correct=0;quizTitle=title;onDone=done;bar.setVisibility(View.GONE);showQuestion();
+        questions=list;position=0;correct=0;quizBase=list.size();quizTitle=title;onDone=done;bar.setVisibility(View.GONE);showQuestion();
     }
     private void showQuestion(){
         content.removeAllViews();answered=false;quizNext=null;
         Quiz.Question q=questions.get(position);
         LinearLayout c=column();c.setPadding(0,dp(8),0,dp(12));quizPanel=c;
-        TextView head=text(quizTitle+"  "+(position+1)+" / "+questions.size(),14,MUTED,true);head.setGravity(Gravity.CENTER);c.addView(head,new LinearLayout.LayoutParams(-1,dp(32)));
+        TextView head=text(quizTitle+(q.retry?" · 다시 확인  ":"  ")+(position+1)+" / "+questions.size(),14,MUTED,true);head.setGravity(Gravity.CENTER);c.addView(head,new LinearLayout.LayoutParams(-1,dp(32)));
         LinearLayout prompt=column();prompt.setGravity(Gravity.CENTER);prompt.setBackground(shape(SAGE,24,0));
         if(q.type==Quiz.LISTEN){
             TextView ask=text("소리를 듣고 글자를 고르세요",18,INK,true);ask.setGravity(Gravity.CENTER);prompt.addView(ask);gap(prompt,16);
@@ -362,8 +366,12 @@ public final class HomeActivity extends Activity {
     }
     private void answer(Quiz.Question q,int choice,List<TextView> choices){
         if(answered)return;answered=true;
-        boolean right=choice==q.answer;if(right)correct++;
-        progress.answer(q.kana.id(),right,Progress.today());save();
+        boolean right=choice==q.answer;
+        if(!q.retry){
+            if(right)correct++;
+            progress.answer(q.kana.id(),right,Progress.today());save();
+            if(!right)questions.add(q.again());
+        }
         for(int i=0;i<choices.size();i++){
             if(i==q.answer)click(choices.get(i),RIGHT,18,GREEN,()->{});
             else if(i==choice)click(choices.get(i),WRONG,18,LINE,()->{});
@@ -373,7 +381,7 @@ public final class HomeActivity extends Activity {
         boolean last=position==questions.size()-1;
         Runnable go=()->{
             if(quizNext==null)return;quizNext=null;
-            if(last){List<Quiz.Question> done=questions;questions=null;onDone.finish(Math.round(100f*correct/done.size()));}else{position++;showQuestion();}
+            if(last){List<Quiz.Question> done=questions;questions=null;onDone.finish(Math.round(100f*correct/quizBase));}else{position++;showQuestion();}
         };
         quizNext=go;
         TextView next=button(last?"결과 보기":"다음",true,go);

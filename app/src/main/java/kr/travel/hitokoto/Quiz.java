@@ -12,7 +12,10 @@ public final class Quiz {
         /** Letters for LISTEN, Korean sounds for SEE. */
         public final List<String> options;
         public final int answer;
-        Question(int type,Kana kana,List<String> options,int answer){this.type=type;this.kana=kana;this.options=options;this.answer=answer;}
+        /** A wrong answer is asked again at the end of the round; the retry is practice only (no score, no review record). */
+        public final boolean retry;
+        Question(int type,Kana kana,List<String> options,int answer,boolean retry){this.type=type;this.kana=kana;this.options=options;this.answer=answer;this.retry=retry;}
+        public Question again(){return new Question(type,kana,options,answer,true);}
     }
 
     private Quiz(){}
@@ -43,6 +46,6 @@ public final class Quiz {
         picks.add(target);Collections.shuffle(picks,random);
         List<String> options=new ArrayList<>();
         for(Kana k:picks)options.add(type==LISTEN?k.glyph():k.ko);
-        return new Question(type,target,options,picks.indexOf(target));
+        return new Question(type,target,options,picks.indexOf(target),false);
     }
 }

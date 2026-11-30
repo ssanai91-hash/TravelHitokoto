@@ -23,6 +23,19 @@ public class TravelTests {
         Progress back=Progress.parse(p.serialize());
         eq(back.serialize(),p.serialize());eq(back.isDone("h1"),true);eq(back.isDone("h2"),false);eq(back.entry("h:い").wrong,2);
         eq(Progress.parse("garbage|x\ne|h:あ|x|1|1|1\n").learned(),0);
+        // Same-day repeats never promote; the next day's review does. Writing never touches reading.
+        Progress sd=new Progress();
+        sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);
+        eq(sd.entry("h:あ").box,1);eq(sd.entry("h:あ").due,201);eq(sd.entry("h:あ").right,3);eq(sd.learned(),1);eq(sd.confirmed(),0);
+        sd.answer("h:あ",false,200);eq(sd.entry("h:あ").box,1);eq(sd.entry("h:あ").wrong,1);
+        sd.answer("h:あ",true,201);eq(sd.entry("h:あ").box,2);eq(sd.entry("h:あ").due,203);eq(sd.confirmed(),1);
+        sd.answer("h:あ",true,201);eq(sd.entry("h:あ").box,2);
+        sd.answerWrite("h:あ",false,201);sd.answerWrite("h:い",true,201);
+        eq(sd.entry("h:あ").box,2);eq(sd.learned(),1);eq(sd.entry("w:h:い").box,1);
+        eq(sd.due(500,10).contains("w:h:い"),false);eq(sd.weak(5).contains("w:h:あ"),false);
+        eq(Progress.parse(sd.serialize()).serialize(),sd.serialize());eq(Progress.parse("e|h:あ|2|203|3|1\n").entry("h:あ").last,0);
+        Quiz.Question first=Quiz.build(Kana.lesson(0,0),Kana.upTo(0,0),1,new Random(1)).get(0),again=first.again();
+        eq(first.retry,false);eq(again.retry,true);eq(again.options,first.options);eq(again.answer,first.answer);
         for(int seed=0;seed<200;seed++)for(int script=0;script<2;script++){
             List<Kana> targets=Kana.lesson(script,seed%Kana.lessonCount());
             List<Quiz.Question> qs=Quiz.build(targets,Kana.upTo(script,seed%Kana.lessonCount()),10,new Random(seed));
