@@ -205,7 +205,7 @@ public final class HomeActivity extends Activity {
     }
     private int countDone(){int n=0;for(int i=0;i<lessonTotal();i++)if(progress.isDone(lessonKey(i)))n++;return n;}
     private void showInfo(){
-        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.3\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
+        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.4\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
     }
 
     // ---- lesson: look at each sound, then a short quiz ----
@@ -295,26 +295,30 @@ public final class HomeActivity extends Activity {
         TextView sub=text((kana.script==Kana.KATAKANA?"가타카나":"히라가나")+" · "+kana.group,14,MUTED,false);sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-1,-2);slp.topMargin=dp(4);slp.bottomMargin=dp(10);c.addView(sub,slp);
         final WritingPad pad=new WritingPad(this);pad.setGlyph(kana.glyph());pad.setShowGuide(guide);
-        pad.setSwipe(dir->{Runnable go=dir>0?next:prev;if(go!=null)go.run();});
         c.addView(pad,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout r1=row();spread(r1,small("되돌리기",pad::undo),small("전체 지우기",pad::clear),small("소리 듣기",()->speech.speak(kana.audio(),false)));
         LinearLayout.LayoutParams l1=new LinearLayout.LayoutParams(-1,dp(44));l1.topMargin=dp(10);c.addView(r1,l1);
         LinearLayout r2=row();spread(r2,toggle("안내 글자",guide,pad::setShowGuide),toggle("정답 겹쳐 보기",false,pad::setShowAnswer));
         LinearLayout.LayoutParams l2=new LinearLayout.LayoutParams(-1,dp(44));l2.topMargin=dp(8);c.addView(r2,l2);
         if(rate==null){
-            TextView hint=text("두 손가락으로 칸을 밀거나 칸 밖을 밀면 넘어가요",13,MUTED,false);hint.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams hlp=new LinearLayout.LayoutParams(-1,-2);hlp.topMargin=dp(10);c.addView(hint,hlp);
             LinearLayout r3=row();
-            if(next!=null)spread(r3,button("돌아가기",false,()->{backAction=null;back.run();}),button("다음 글자",true,next));
-            else spread(r3,button("돌아가기",true,()->{backAction=null;back.run();}));
-            LinearLayout.LayoutParams l3=new LinearLayout.LayoutParams(-1,dp(52));l3.topMargin=dp(6);c.addView(r3,l3);
+            spread(r3,navButton("이전",prev,true,false),button("돌아가기",false,()->{backAction=null;back.run();}),navButton("다음",next,true,true));
+            LinearLayout.LayoutParams l3=new LinearLayout.LayoutParams(-1,dp(52));l3.topMargin=dp(10);c.addView(r3,l3);
         }else{
+            LinearLayout rn=row();spread(rn,navButton("이전 글자",prev,false,false),navButton("다음 글자 (건너뛰기)",next,false,false));
+            LinearLayout.LayoutParams ln=new LinearLayout.LayoutParams(-1,dp(44));ln.topMargin=dp(8);c.addView(rn,ln);
             TextView hint=text("애매함은 내일 복습에 나오고, 다시 쓰기는 같은 글자를 한 번 더 써요",13,MUTED,false);hint.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams hlp=new LinearLayout.LayoutParams(-1,-2);hlp.topMargin=dp(10);c.addView(hint,hlp);
             LinearLayout r3=row();spread(r3,button("맞음",true,()->rate.done(0)),button("애매함",false,()->rate.done(1)),button("다시 쓰기",false,()->rate.done(2)));
             LinearLayout.LayoutParams l3=new LinearLayout.LayoutParams(-1,dp(52));l3.topMargin=dp(6);c.addView(r3,l3);
         }
-        show(c,next,prev,pad);
+        // No swipe here: one finger belongs to the pen, so moving between letters uses the buttons.
+        show(c,null,null,null);
+    }
+    /** Previous/next button; without an action (first or last letter) it is shown dimmed and does nothing. */
+    private TextView navButton(String label,Runnable action,boolean big,boolean primary){
+        if(action!=null)return big?button(label,primary,action):small(label,action);
+        TextView t=text(label,big?17:14,LINE,true);t.setGravity(Gravity.CENTER);t.setPadding(dp(6),dp(6),dp(6),dp(6));t.setBackground(shape(BG,big?26:22,LINE));return t;
     }
 
     // ---- review and Lv 0 check ----

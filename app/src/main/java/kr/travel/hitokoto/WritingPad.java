@@ -82,7 +82,7 @@ public final class WritingPad extends View {
                 if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
                 current=new Path();current.moveTo(x,y);lastX=x;lastY=y;strokes.add(current);invalidate();return true;
             case MotionEvent.ACTION_POINTER_DOWN:
-                if(e.getPointerCount()==2){
+                if(swipe!=null&&e.getPointerCount()==2){
                     if(current!=null){strokes.remove(current);current=null;invalidate();}
                     twoFingers=true;suppress=true;twoStartX=twoCenterX(e);
                 }
