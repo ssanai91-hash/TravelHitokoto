@@ -103,6 +103,9 @@ public class TravelTests {
         for(String[] g:Intros.GUIDE)if(g.length<3||g.length>4)throw new AssertionError("guide page length");
         eq(Confusables.size(),8);eq(Confusables.hint(Kana.byId("k:く"),Kana.byId("k:け")),null);eq(Confusables.hint(Kana.byId("k:そ"),Kana.byId("k:ん"))!=null,true);
         eq(Curriculum.stepOf("h:あ"),0);eq(Curriculum.stepOf("k:が"),Curriculum.indexOf("k10"));
+        // Long vowels are taught as meaningful, so every Korean reading of a long word marks the length with '-'.
+        for(Reading.Entry e:Reading.pool()){Set<String> nd=Reading.needs(e.ja);
+            if((nd!=null&&(nd.contains(Rules.LONG)||nd.contains(Rules.BAR))||e.ja.contains("ー"))&&!e.reading.contains("-"))throw new AssertionError("length not marked: "+e.ja+" "+e.reading);}
         // Same-day repeats never promote; the next day's review does. Writing never touches reading.
         Progress sd=new Progress();
         sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);

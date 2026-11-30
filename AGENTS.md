@@ -15,6 +15,11 @@
 - 음성 크레딧과 NOTICE-VOICE.txt를 앱 정보와 소스에 유지한다. 기존 모든 음성 설정 값과 변조 캐시는 업데이트 후 제거한다. 즐겨찾기는 삭제하지 않는다.
 - 버전을 바꿀 때 AndroidManifest.xml, app/build.gradle, build_apk.py, 앱 정보, 문서를 함께 수정한다.
 
+## 0.3.3 테스트
+
+- 커밋 전에 `tools/run_tests.sh`를 실행한다. 컴파일만 확인하고 끝내지 않는다. GitHub Actions(tests.yml)가 같은 검사를 한다.
+- 한글 발음에서 장음은 "-"로 표시한다(예: コーヒー 코-히-).
+
 ## 0.3.0 읽기 규칙·배운 글자로 읽기
 
 - Lv 0 순서는 `Curriculum`이 정한다. 레슨 키(h1..h16, k1..k16)는 바꾸지 않는다. 새 규칙 단계는 Rules에 추가하고 Curriculum에 넣는다.
