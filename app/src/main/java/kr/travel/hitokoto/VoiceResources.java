@@ -41,7 +41,7 @@ public final class VoiceResources {
             URL url=new URL(address);
             for(int redirects=0;redirects<8;redirects++){
                 if(!url.getProtocol().equals("https"))throw new IOException("안전한 음성 다운로드 주소를 확인하지 못했어요.");
-                connection=(HttpURLConnection)url.openConnection();connection.setConnectTimeout(20000);connection.setReadTimeout(30000);connection.setInstanceFollowRedirects(false);connection.setRequestProperty("User-Agent","TravelHitokoto/0.3.0");connection.setRequestProperty("Accept-Encoding","identity");if(offset>0)connection.setRequestProperty("Range","bytes="+offset+"-");int code=connection.getResponseCode();
+                connection=(HttpURLConnection)url.openConnection();connection.setConnectTimeout(20000);connection.setReadTimeout(30000);connection.setInstanceFollowRedirects(false);connection.setRequestProperty("User-Agent","TravelHitokoto/0.3.1");connection.setRequestProperty("Accept-Encoding","identity");if(offset>0)connection.setRequestProperty("Range","bytes="+offset+"-");int code=connection.getResponseCode();
                 if(code>=300&&code<400){String location=connection.getHeaderField("Location");connection.disconnect();url=new URL(url,location);continue;}
                 if(code==416)part.delete();if(code!=200&&code!=206)throw new IOException("음성 자료 다운로드에 실패했어요. 인터넷 연결을 확인해 주세요 ("+code+").");break;
             }

@@ -89,6 +89,16 @@ public class TravelTests {
             if(kinds[1]<4||kinds[2]<4||kinds[0]<8)throw new AssertionError("unbalanced check "+Arrays.toString(kinds));
         }
         eq(Kana.byId("h:が").kind(),Kana.VOICED);eq(Kana.byId("k:きゃ").kind(),Kana.CONTRACTED);eq(Kana.byId("h:あ").kind(),Kana.BASIC);
+        // 0.3.1: lesson intros point at real letters, only the specified look-alike pairs, stepOf.
+        for(String key:Intros.keys()){
+            int at=Curriculum.indexOf(key);if(at<0)throw new AssertionError("intro for unknown lesson "+key);
+            Intros.Intro in=Intros.forLesson(key);if(in.lines.size()<2||in.lines.size()>3)throw new AssertionError("intro length "+key);
+            String pre=Curriculum.get(at).script==Kana.KATAKANA?"k:":"h:";
+            for(String chain:in.chains)for(String h:chain.split(">"))if(Kana.byId(pre+h)==null)throw new AssertionError("intro letter "+key+" "+h);
+        }
+        for(String[] g:Intros.GUIDE)if(g.length<3||g.length>4)throw new AssertionError("guide page length");
+        eq(Confusables.size(),8);eq(Confusables.hint(Kana.byId("k:く"),Kana.byId("k:け")),null);eq(Confusables.hint(Kana.byId("k:そ"),Kana.byId("k:ん"))!=null,true);
+        eq(Curriculum.stepOf("h:あ"),0);eq(Curriculum.stepOf("k:が"),Curriculum.indexOf("k10"));
         // Same-day repeats never promote; the next day's review does. Writing never touches reading.
         Progress sd=new Progress();
         sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);

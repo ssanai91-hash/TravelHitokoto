@@ -36,6 +36,8 @@ public final class Curriculum {
     public static Step get(int i){return STEPS.get(i);}
     public static int indexOf(String key){for(int i=0;i<STEPS.size();i++)if(STEPS.get(i).key().equals(key))return i;return -1;}
 
+    /** Index of the step that teaches this kana id, or -1. */
+    public static int stepOf(String kanaId){for(int i=0;i<STEPS.size();i++)for(Kana k:STEPS.get(i).kana())if(k.id().equals(kanaId))return i;return -1;}
     /** Kana ids taught in steps 0..index. */
     public static Set<String> kanaUpTo(int index){Set<String> out=new HashSet<>();for(int i=0;i<=index;i++)for(Kana k:STEPS.get(i).kana())out.add(k.id());return out;}
     /** Rule keys taught in steps 0..index. */
