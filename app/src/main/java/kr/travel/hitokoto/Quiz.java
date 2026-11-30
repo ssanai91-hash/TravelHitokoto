@@ -35,6 +35,28 @@ public final class Quiz {
         return out;
     }
 
+    /**
+     * Lv 0 check targets: up to `weakMax` weak letters first, then basic / voiced / contracted in a 2:1:1 mix,
+     * alternating hiragana and katakana, no letter twice.
+     */
+    public static List<Kana> checkTargets(List<String> weakIds,int count,int weakMax,Random random){
+        List<Kana> out=new ArrayList<>();Set<String> used=new HashSet<>();
+        for(String id:weakIds){if(out.size()>=Math.min(weakMax,count))break;Kana k=Kana.byId(id);if(k!=null&&used.add(id))out.add(k);}
+        List<List<Kana>> byKind=new ArrayList<>();
+        for(int kind=0;kind<3;kind++){List<Kana> l=new ArrayList<>();for(int s=0;s<2;s++)for(Kana k:Kana.all(s))if(k.kind()==kind)l.add(k);Collections.shuffle(l,random);byKind.add(l);}
+        int left=count-out.size();int[] quota={left-2*(left/4),left/4,left/4};
+        for(int kind=0;kind<3;kind++){
+            int taken=0,script=random.nextInt(2);
+            for(int pass=0;pass<2&&taken<quota[kind];pass++)
+                for(Kana k:byKind.get(kind)){
+                    if(taken>=quota[kind])break;
+                    if(pass==0&&k.script!=script)continue;
+                    if(used.add(k.id())){out.add(k);taken++;script=1-script;}
+                }
+        }
+        Collections.shuffle(out,random);return out;
+    }
+
     private static Question make(int type,Kana target,List<Kana> pool,Random random){
         List<Kana> candidates=new ArrayList<>(pool);Collections.shuffle(candidates,random);
         List<Kana> picks=new ArrayList<>();Set<String> sounds=new HashSet<>();sounds.add(target.ko);

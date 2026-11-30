@@ -16,6 +16,9 @@ public final class Kana {
 
     public String glyph(){return script==KATAKANA?katakana(hira):hira;}
     public String other(){return script==KATAKANA?hira:katakana(hira);}
+    public static final int BASIC=0,VOICED=1,CONTRACTED=2;
+    /** Basic sound, voiced/semi-voiced (゛゜), or contracted (small ゃゅょ). */
+    public int kind(){return hira.length()==2?CONTRACTED:"がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ".contains(hira)?VOICED:BASIC;}
     public String id(){return (script==KATAKANA?"k:":"h:")+hira;}
     /** Text to synthesize. は and へ alone are read as the particles わ/え, so they use katakana. */
     public String audio(){return hira.equals("は")?"ハ":hira.equals("へ")?"ヘ":hira;}

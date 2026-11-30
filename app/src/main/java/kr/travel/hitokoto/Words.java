@@ -70,15 +70,19 @@ public final class Words {
         "びゅ=ビュッフェ|뷧훼|뷔페","びょ=ビョーキ|뵤키|병 (구어)","ぴゅ=ピューマ|퓨마|퓨마","ぴょ=ピョンヤン|평양|평양"};
 
     private static final Map<String,Word> HIRAGANA=new HashMap<>(),KATAKANA=new HashMap<>();
+    private static final List<Word> ALL=new ArrayList<>();
     static{load(HIRA,HIRAGANA);load(KATA,KATAKANA);}
     private static void load(String[] rows,Map<String,Word> into){
-        for(String row:rows){String[] kv=row.split("=",2),f=kv[1].split("\\|");into.put(kv[0],new Word(f[0],f[1],f[2]));}
+        for(String row:rows){String[] kv=row.split("=",2),f=kv[1].split("\\|");Word w=new Word(f[0],f[1],f[2]);into.put(kv[0],w);ALL.add(w);}
     }
 
     private Words(){}
 
     /** The example word for a letter, or null when none fits (ヂ, ヅ, ビャ, ピャ). */
     public static Word of(Kana k){return (k.script==Kana.KATAKANA?KATAKANA:HIRAGANA).get(k.hira);}
+
+    /** All example words in table order (hiragana first). */
+    public static List<Word> all(){return Collections.unmodifiableList(ALL);}
 
     /** Every example word's Japanese text, for voice generation. */
     public static List<String> texts(){

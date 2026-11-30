@@ -48,6 +48,47 @@ public class TravelTests {
         eq(Origin.of(Kana.byId("h:あ")).kanji,"安");eq(Origin.of(Kana.byId("k:あ")).kanji,"阿");eq(Origin.of(Kana.byId("h:が")).kanji,"加");
         eq(Origin.of(Kana.byId("h:ぱ")).kanji,"波");eq(Origin.of(Kana.byId("h:ぎゃ")).kanji,"幾·也");eq(Origin.of(Kana.byId("k:ぴょ")).kanji,"比·与");
         eq(Origin.of(Kana.byId("k:が")).note.startsWith("カ"),true);
+        // 0.3.0: curriculum, reading rules, read-it-yourself words, look-alike hints, balanced check.
+        eq(Curriculum.size(),36);
+        Set<String> keys=new HashSet<>();for(Curriculum.Step st:Curriculum.steps())if(!keys.add(st.key()))throw new AssertionError("dup step "+st.key());
+        for(int n=1;n<=16;n++){if(!keys.contains("h"+n)||!keys.contains("k"+n))throw new AssertionError("missing lesson "+n);}
+        int sok=Curriculum.indexOf(Rules.SOKUON),lng=Curriculum.indexOf(Rules.LONG),bar=Curriculum.indexOf(Rules.BAR);
+        eq(Curriculum.indexOf("h12")<sok,true);eq(sok<Curriculum.indexOf("h13"),true);eq(Curriculum.indexOf("k9")<bar,true);eq(bar<Curriculum.indexOf("k10"),true);
+        for(int i=0;i<Curriculum.size();i++){
+            Curriculum.Step st=Curriculum.get(i);List<Reading.Entry> words=Reading.forStep(i,3);
+            if(st.isRule()){eq(words.size(),0);continue;}
+            if(st.script==Kana.HIRAGANA&&words.size()<2)throw new AssertionError("too few words for "+st.key());
+            for(Reading.Entry e:words){
+                if(!Reading.readable(e.ja,Curriculum.kanaUpTo(i),Curriculum.rulesUpTo(i)))throw new AssertionError("not readable "+e.ja+" at "+st.key());
+                if(Reading.script(e.ja)!=st.script)throw new AssertionError("wrong script "+e.ja);
+                if(e.ja.contains("っ")||e.ja.contains("ッ"))if(i<sok)throw new AssertionError("small tsu too early "+e.ja);
+                if(e.ja.contains("ー")&&i<bar)throw new AssertionError("bar too early "+e.ja);
+                if(e.reading.isEmpty()||e.meaning.isEmpty())throw new AssertionError("incomplete "+e.ja);
+            }
+        }
+        eq(Reading.needs("おばあさん").contains(Rules.LONG),true);eq(Reading.needs("おとうさん").contains(Rules.LONG),true);eq(Reading.needs("せんせい").contains(Rules.LONG),true);
+        eq(Reading.needs("かお").contains(Rules.LONG),false);eq(Reading.needs("あおい").contains(Rules.LONG),false);
+        eq(Reading.needs("きって").contains(Rules.SOKUON),true);eq(Reading.needs("ビール").contains(Rules.BAR),true);eq(Reading.needs("ソファ"),null);
+        eq(Reading.needs("きゃく").contains("h:きゃ"),true);eq(Reading.needs("キャベツ").contains("k:きゃ"),true);
+        eq(Reading.forStep(0,3).get(0).ja,"あい");
+        for(Rules.Rule r:Rules.all()){
+            if(r.pairs.size()<2||r.lines.isEmpty())throw new AssertionError("thin rule "+r.key);
+            for(Rules.Pair pr:r.pairs)if(pr.a.ja.equals(pr.b.ja))throw new AssertionError("same pair "+pr.a.ja);
+            List<Rules.Question> rq=Rules.questions(r,6,new Random(4));eq(rq.size(),Math.min(6,r.pairs.size()*2));
+            if(Curriculum.indexOf(r.key)<0)throw new AssertionError("rule not in curriculum "+r.key);
+        }
+        eq(Rules.checkQuestions(new Random(1)).size(),4);eq(Rules.texts().size(),new HashSet<>(Rules.texts()).size());
+        eq(Confusables.hint(Kana.byId("h:ぬ"),Kana.byId("h:め"))!=null,true);eq(Confusables.hint(Kana.byId("h:め"),Kana.byId("h:ぬ"))!=null,true);
+        eq(Confusables.hint(Kana.byId("k:し"),Kana.byId("k:つ"))!=null,true);eq(Confusables.hint(Kana.byId("h:し"),Kana.byId("h:つ")),null);eq(Confusables.hint(Kana.byId("h:あ"),Kana.byId("h:か")),null);
+        for(String[] row:Confusables.rows()){String pre=row[0].equals("k")?"k:":"h:";if(Kana.byId(pre+row[1])==null||Kana.byId(pre+row[2])==null)throw new AssertionError("bad confusable "+row[1]+row[2]);}
+        for(int seed=0;seed<50;seed++){
+            List<Kana> ct=Quiz.checkTargets(Arrays.asList("h:ぬ","k:し"),20,4,new Random(seed));
+            eq(ct.size(),20);Set<String> ids2=new HashSet<>();int[] kinds=new int[3];
+            for(Kana k:ct){if(!ids2.add(k.id()))throw new AssertionError("check repeats "+k.id());kinds[k.kind()]++;}
+            eq(ids2.contains("h:ぬ")&&ids2.contains("k:し"),true);
+            if(kinds[1]<4||kinds[2]<4||kinds[0]<8)throw new AssertionError("unbalanced check "+Arrays.toString(kinds));
+        }
+        eq(Kana.byId("h:が").kind(),Kana.VOICED);eq(Kana.byId("k:きゃ").kind(),Kana.CONTRACTED);eq(Kana.byId("h:あ").kind(),Kana.BASIC);
         // Same-day repeats never promote; the next day's review does. Writing never touches reading.
         Progress sd=new Progress();
         sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);
