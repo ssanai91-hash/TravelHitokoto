@@ -12,6 +12,7 @@ public final class ExportVoice {
             } else texts.add(p.spoken(1));
         }
         for(Kana k:Kana.all(Kana.HIRAGANA))texts.add(k.audio());
+        texts.addAll(Words.texts());
         for(String t:texts)System.out.println(Base64.getEncoder().encodeToString(t.getBytes(StandardCharsets.UTF_8)));
     }
 }

@@ -15,6 +15,10 @@
 - 음성 크레딧과 NOTICE-VOICE.txt를 앱 정보와 소스에 유지한다. 기존 모든 음성 설정 값과 변조 캐시는 업데이트 후 제거한다. 즐겨찾기는 삭제하지 않는다.
 - 버전을 바꿀 때 AndroidManifest.xml, app/build.gradle, build_apk.py, 앱 정보, 문서를 함께 수정한다.
 
+## 0.2.6 예시 단어
+
+- 단어를 추가·수정하면 Words.java의 표와 음성(ExportVoice → generate_male_voice)을 함께 갱신하고, 테스트(글자 포함·문자 종류)를 통과시킨다. 단어 음성도 VOICEVOX:玄野武宏 style 11 사전 생성 Ogg만 쓴다.
+
 ## 0.2.2 밀어서 넘기기
 
 - 새 학습 화면은 HomeActivity.show()로 넣어 좌우 스와이프를 유지한다. 단, 쓰기 화면은 스와이프 대신 이전/다음 버튼만 쓴다(필기와 충돌).

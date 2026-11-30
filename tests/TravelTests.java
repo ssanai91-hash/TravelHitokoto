@@ -23,6 +23,22 @@ public class TravelTests {
         Progress back=Progress.parse(p.serialize());
         eq(back.serialize(),p.serialize());eq(back.isDone("h1"),true);eq(back.isDone("h2"),false);eq(back.entry("h:い").wrong,2);
         eq(Progress.parse("garbage|x\ne|h:あ|x|1|1|1\n").learned(),0);
+        // Example words: right script, contain their own letter, only four letters without one.
+        Set<String> noWord=new HashSet<>(Arrays.asList("k:ぢ","k:づ","k:びゃ","k:ぴゃ"));
+        for(int script=0;script<2;script++)for(Kana k:Kana.all(script)){
+            Words.Word w=Words.of(k);
+            if(w==null){if(!noWord.contains(k.id()))throw new AssertionError("no word for "+k.id());continue;}
+            if(noWord.contains(k.id()))throw new AssertionError("unexpected word for "+k.id());
+            if(!w.ja.contains(k.glyph()))throw new AssertionError("word lacks letter "+k.id()+" "+w.ja);
+            if(w.reading.isEmpty()||w.meaning.isEmpty())throw new AssertionError("incomplete word "+k.id());
+            for(char c:w.ja.toCharArray()){
+                boolean hira=c>=0x3041&&c<=0x3096,kata=(c>=0x30A1&&c<=0x30FA)||c==0x30FC;
+                if(script==Kana.HIRAGANA?!hira:!kata)throw new AssertionError("wrong script in "+w.ja);
+            }
+        }
+        for(String t:Words.texts())if(t.isEmpty())throw new AssertionError("empty word text");
+        eq(Words.texts().size(),new HashSet<>(Words.texts()).size());
+        eq(Words.note(Kana.byId("h:は")).startsWith("조사"),true);eq(Words.note(Kana.byId("k:は")),null);eq(Words.note(Kana.byId("h:あ")),null);
         // Same-day repeats never promote; the next day's review does. Writing never touches reading.
         Progress sd=new Progress();
         sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);

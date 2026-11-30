@@ -205,7 +205,7 @@ public final class HomeActivity extends Activity {
     }
     private int countDone(){int n=0;for(int i=0;i<lessonTotal();i++)if(progress.isDone(lessonKey(i)))n++;return n;}
     private void showInfo(){
-        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.5\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
+        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.6\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
     }
 
     // ---- lesson: look at each sound, then a short quiz ----
@@ -222,6 +222,7 @@ public final class HomeActivity extends Activity {
         TextView glyph=text(kana.glyph(),96,GREEN,true);glyph.setGravity(Gravity.CENTER);glyph.setTextLocale(java.util.Locale.JAPAN);face.addView(glyph);gap(face,6);
         TextView other=text(kana.other(),24,MUTED,false);other.setGravity(Gravity.CENTER);other.setTextLocale(java.util.Locale.JAPAN);face.addView(other);gap(face,14);
         TextView sound=text(kana.ko,34,INK,true);sound.setGravity(Gravity.CENTER);face.addView(sound);
+        addWordBlock(face,kana);
         c.addView(face,new LinearLayout.LayoutParams(-1,0,1));
         gap(c,10);
         LinearLayout tools=row();
@@ -232,6 +233,23 @@ public final class HomeActivity extends Activity {
         c.addView(button(last?"퀴즈 시작":"다음",true,goNext),new LinearLayout.LayoutParams(-1,dp(52)));
         show(c,goNext,k>0?()->showSound(index,sounds,k-1):null,null);
         speech.speak(kana.audio(),false);
+    }
+    /** Example word with reading and meaning (tap to hear), plus a note for letters that are easy to misread. */
+    private void addWordBlock(LinearLayout face,Kana kana){
+        final Words.Word w=Words.of(kana);String note=Words.note(kana);
+        if(w==null&&note==null)return;
+        gap(face,20);
+        if(w!=null){
+            LinearLayout box=column();box.setGravity(Gravity.CENTER_HORIZONTAL);box.setPadding(dp(28),dp(12),dp(28),dp(12));
+            TextView label=text(kana.script==Kana.KATAKANA?"예시 단어 · 외래어":"예시 단어",12,MUTED,true);label.setGravity(Gravity.CENTER);box.addView(label);gap(box,4);
+            TextView ja=text(w.ja,30,INK,true);ja.setGravity(Gravity.CENTER);ja.setTextLocale(java.util.Locale.JAPAN);box.addView(ja);gap(box,4);
+            TextView reading=text(w.reading,15,MUTED,false);reading.setGravity(Gravity.CENTER);box.addView(reading);gap(box,4);
+            TextView meaning=text(w.meaning,19,GREEN,true);meaning.setGravity(Gravity.CENTER);box.addView(meaning);gap(box,6);
+            TextView hint=text("눌러서 듣기",12,MUTED,false);hint.setGravity(Gravity.CENTER);box.addView(hint);
+            click(box,BG,18,LINE,()->speech.speak(w.ja,false));
+            face.addView(box,new LinearLayout.LayoutParams(-2,-2));
+        }
+        if(note!=null){gap(face,10);TextView n=text(note,13,MUTED,false);n.setGravity(Gravity.CENTER);n.setPadding(dp(28),0,dp(28),0);face.addView(n);}
     }
     private void startLessonQuiz(int index,List<Kana> sounds){
         int script=lessonScript(index);
@@ -389,6 +407,11 @@ public final class HomeActivity extends Activity {
         };
         quizNext=go;
         TextView next=button(last?"결과 보기":"다음",true,go);
+        Words.Word example=Words.of(q.kana);
+        if(example!=null){
+            TextView ex=text("예: "+example.ja+" ("+example.reading+") · "+example.meaning,14,MUTED,false);ex.setGravity(Gravity.CENTER);ex.setTextLocale(java.util.Locale.JAPAN);
+            LinearLayout.LayoutParams elp=new LinearLayout.LayoutParams(-1,-2);elp.topMargin=dp(8);parent.addView(ex,elp);
+        }
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(52));lp.topMargin=dp(8);parent.addView(next,lp);
     }
     private void showResult(String title,int percent,String note,boolean good,Runnable next,Runnable again){
