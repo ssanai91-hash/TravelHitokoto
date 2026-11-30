@@ -76,7 +76,7 @@ public final class Reading {
             if(c=='っ'||c=='ッ'){out.add(Rules.SOKUON);prev=null;continue;}
             if(c=='ー'){out.add(Rules.BAR);prev=null;continue;}
             String unit=String.valueOf(c);
-            if(i+1<word.length()&&small(word.charAt(i+1))){unit+=word.charAt(i+1);i++;}
+            if(i+1<word.length()&&small(word.charAt(i+1))){unit+=word.charAt(i+1);i++;out.add(Rules.YOON);}
             StringBuilder hira=new StringBuilder();for(char u:unit.toCharArray())hira.append(katakanaChar(u)&&u!='ー'?(char)(u-0x60):u);
             Kana k=Kana.byId(prefix+hira);
             if(k==null)return null;

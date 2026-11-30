@@ -32,8 +32,11 @@ public final class Rules {
     /** Hear pair.side(answer), choose between the two words of the pair. */
     public static final class Question {
         public final Pair pair;public final int answer;
-        Question(Pair pair,int answer){this.pair=pair;this.answer=answer;}
+        public final boolean retry;
+        Question(Pair pair,int answer){this(pair,answer,false);}
+        private Question(Pair pair,int answer,boolean retry){this.pair=pair;this.answer=answer;this.retry=retry;}
         public Item heard(){return pair.side(answer);}
+        public Question again(){return new Question(pair,answer,true);}
     }
 
     public static final String SOKUON="r-sokuon",LONG="r-long",YOON="r-yoon",BAR="r-bar";

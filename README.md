@@ -1,10 +1,10 @@
 > **GitHub 보관 안내**
-> 소스는 **0.1.8 / versionCode 9**입니다. 배포된 APK는 아직 0.1.7이며 0.1.8은 아래 방법으로 빌드해야 합니다. 0.1.7 APK와 모든 파일이 들어 있는 원본 소스 ZIP은 [Releases](https://github.com/ssanai91-hash/TravelHitokoto/releases)에 있습니다.
+> 현재 소스는 **0.3.2 / versionCode 23**입니다. 아래 방법으로 빌드합니다. 바이너리 복원용 0.1.7 원본 소스 ZIP은 [Releases](https://github.com/ssanai91-hash/TravelHitokoto/releases)에 있습니다.
 > 코드는 이 저장소에서 바로 열람할 수 있습니다. 음성 1,559개·네이티브 라이브러리·그림·폰트·기존 테스트 서명 키는 전체 소스 ZIP에 보존했습니다.
 
 ## 내려받기와 빌드
 
-0.1.8은 저장소를 복제하고 아래 복원 명령으로 0.1.7 리소스를 받은 뒤 `build_apk.py`로 빌드합니다. 0.1.8에서 새로 생긴 음성 58개는 저장소에 들어 있습니다.
+저장소를 복제하고 아래 복원 명령으로 0.1.7 리소스를 받은 뒤 `build_apk.py`로 빌드합니다. 이후 버전에서 추가한 음성은 저장소에 들어 있습니다.
 
 Git으로 복제한 경우에는 먼저 한 번만 바이너리 리소스를 복원합니다. 로그인된 GitHub CLI가 있으면 다음 명령이 원본 소스 ZIP을 내려받고 복원합니다.
 
@@ -20,13 +20,15 @@ python3 tools/restore_resources.py /path/to/TravelHitokoto-0.1.7-source.zip
 
 복원기는 ZIP과 각 바이너리의 SHA-256을 확인한 뒤 바이너리만 복원합니다. 수정한 Java·JSON·문서는 덮어쓰지 않습니다. 이후 JDK 17+·Android SDK 35와 Build Tools 35.0.0을 준비하고 `ANDROID_SDK_ROOT`를 지정한 뒤 `python3 build_apk.py`를 실행하세요. 복원한 `signing/travel-test.jks`는 업데이트 설치를 위해 유지합니다.
 
-실제 기기·번역 API·청취 검증은 사용자 담당입니다. GitHub 업로드 작업에서 앱 코드를 수정하거나 빌드를 다시 실행하지 않았습니다.
+실제 기기·번역 API·청취 검증은 사용자 담당입니다. 빌드·서명과 실제 화면·학습 동작의 확인은 구분합니다.
 
 ---
 
-# 여행 한마디 · Android 0.3.1
+# 여행 한마디 · Android 0.3.2
 
-0.2.0부터 일본어 학습 모드(오늘/배우기/더보기)가 시작 화면이다. Lv 0(히라가나·가타카나)이 구현돼 있고, 0.3.0부터 Lv 0에 읽기 규칙(작은 っ, 장음, きや/きゃ, ー)과 레슨 뒤 "배운 글자로 읽어 보기"가 들어갔다. 0.2.2부터 화면을 좌우로 밀어 넘길 수 있다(글자 카드, 쓰기 연습, 퀴즈 정답 후, 탭). 0.2.1부터 배우기 탭의 "글자 쓰기 연습"과 글자 카드의 "써 보기"로 히라가나·가타카나를 손가락으로 쓰고 지우며 연습할 수 있다(자동 채점 없음, 정답을 겹쳐 보고 스스로 고른다). 기존 여행 문장은 더보기 > 여행 문장에서 연다.
+0.3.2는 읽기 도움 펼치기/숨기기, 건너뛴 레슨의 글자 듣기, 공통 속도를 따르는 오답 재생과 읽기 규칙 오답 재연습을 보완한다. 쓰기 회차의 이전/다음 이동으로 점수가 중복 누적되지 않으며 건너뛴 글자는 평가에서 제외한다. 학습 본문은 작은 화면에서 스크롤할 수 있다. 화면·필기·청취는 실기기에서 확인해야 한다.
+
+0.2.0부터 일본어 학습 모드(오늘/배우기/더보기)가 시작 화면이다. Lv 0(히라가나·가타카나)이 구현돼 있고, 0.3.0부터 Lv 0에 읽기 규칙(작은 っ, 장음, きや/きゃ, ー)과 레슨 뒤 "배운 글자로 읽어 보기"가 들어갔다. 0.2.2부터 화면을 좌우로 밀어 넘길 수 있다(글자 카드, 퀴즈 정답 후, 탭 — 쓰기는 이전/다음 버튼 사용). 0.2.1부터 배우기 탭의 "글자 쓰기 연습"과 글자 카드의 "써 보기"로 히라가나·가타카나를 손가락으로 쓰고 지우며 연습할 수 있다(자동 채점 없음, 정답을 겹쳐 보고 스스로 고른다). 기존 여행 문장은 더보기 > 여행 문장에서 연다.
 
 ## 0.1.8 이전 기능 (여행 문장)
 
@@ -34,7 +36,7 @@ python3 tools/restore_resources.py /path/to/TravelHitokoto-0.1.7-source.zip
 
 ## 사용
 
-Android 8.0 이상에서 TravelHitokoto-0.1.8.apk를 기존 앱 위에 설치한다. 주문 → 품목 → 수량 1~10 → 일본어로 말하기. 질문·상품 재고·가격·즐겨찾기도 같은 방식으로 재생한다.
+Android 8.0 이상에서 TravelHitokoto-0.3.2.apk를 기존 앱 위에 설치한다. 주문 → 품목 → 수량 1~10 → 일본어로 말하기. 질문·상품 재고·가격·즐겨찾기도 같은 방식으로 재생한다.
 
 **남성 음성 한 가지로 고정한다. 음성 선택·톤 조절·변조는 없다.** 기존 주문·질문은 앱에 포함된 음성을 인터넷 없이 재생하며 휴대폰의 TTS 설정을 사용하지 않는다. 음성 크레딧: VOICEVOX:玄野武宏 (CV:ガロ). 사용 조건은 NOTICE-VOICE.txt를 참조한다.
 
@@ -77,7 +79,7 @@ JDK 17+, Android SDK 35와 Build Tools 35.0.0을 설치하고 ANDROID_SDK_ROOT�
 python3 build_apk.py
 ```
 
-결과: build/TravelHitokoto-0.1.8.apk. Gradle 없이 javac/aapt2/d8/zipalign/apksigner로 빌드한다. Android Studio 프로젝트도 포함했다. 기존 signing/travel-test.jks를 유지해야 업데이트 설치가 가능하다. 개인용 테스트 서명이며 alias/password는 travel-test다.
+결과: build/TravelHitokoto-0.3.2.apk. Gradle 없이 javac/aapt2/d8/zipalign/apksigner로 빌드한다. Android Studio 프로젝트도 포함했다. 기존 signing/travel-test.jks를 유지해야 업데이트 설치가 가능하다. 개인용 테스트 서명이며 alias/password는 travel-test다.
 
 콘텐츠 원본은 app/src/main/assets/osaka-content.json이며 기본 빌드가 import_osaka_content.py를 실행한다. 문장을 변경하면 tools/ExportVoice.java로 발화를 추출하고 tools/generate_male_voice.py로 해당 음성을 함께 생성한다. VOICEVOX CORE/VVM 0.17.1, 4.vvm, style 11, Open JTalk 사전과 ffmpeg가 생성 시 필요하다. 생성한 음성과 재생 문장 목록 voice-corpus.json은 소스 ZIP에 포함돼 있다. 앱 빌드 자체에 합성 엔진은 필요 없다.
 

@@ -70,6 +70,10 @@ public class TravelTests {
         eq(Reading.needs("かお").contains(Rules.LONG),false);eq(Reading.needs("あおい").contains(Rules.LONG),false);
         eq(Reading.needs("きって").contains(Rules.SOKUON),true);eq(Reading.needs("ビール").contains(Rules.BAR),true);eq(Reading.needs("ソファ"),null);
         eq(Reading.needs("きゃく").contains("h:きゃ"),true);eq(Reading.needs("キャベツ").contains("k:きゃ"),true);
+        // 0.3.2: knowing the combined glyph alone does not mean its reading rule was learned.
+        Set<String> yoonLetters=new HashSet<>(Arrays.asList("h:きゃ","h:く"));
+        eq(Reading.readable("きゃく",yoonLetters,Collections.<String>emptySet()),false);
+        eq(Reading.readable("きゃく",yoonLetters,new HashSet<>(Arrays.asList(Rules.YOON))),true);
         eq(Reading.forStep(0,3).get(0).ja,"あい");
         for(Rules.Rule r:Rules.all()){
             if(r.pairs.size()<2||r.lines.isEmpty())throw new AssertionError("thin rule "+r.key);
@@ -112,6 +116,17 @@ public class TravelTests {
         eq(Progress.parse(sd.serialize()).serialize(),sd.serialize());eq(Progress.parse("e|h:あ|2|203|3|1\n").entry("h:あ").last,0);
         Quiz.Question first=Quiz.build(Kana.lesson(0,0),Kana.upTo(0,0),1,new Random(1)).get(0),again=first.again();
         eq(first.retry,false);eq(again.retry,true);eq(again.options,first.options);eq(again.answer,first.answer);
+        // Writing: back/forward, skip and retry never double-score a target.
+        WritingSession writing=new WritingSession(Kana.lesson(Kana.HIRAGANA,0));
+        eq(writing.assessed(),0);eq(writing.skipped(),5);
+        eq(writing.record(0,2),false);eq(writing.recorded(0),false);
+        eq(writing.record(0,0),true);eq(writing.record(1,1),true);
+        eq(writing.record(0,0),false);eq(writing.record(1,0),false);
+        eq(writing.assessed(),2);eq(writing.correct(),1);eq(writing.skipped(),3);
+        for(int i=2;i<5;i++)eq(writing.record(i,0),true);
+        eq(writing.assessed(),5);eq(writing.correct(),4);eq(writing.skipped(),0);
+        Rules.Question ruleFirst=Rules.questions(Rules.SOKUON_RULE,1,new Random(1)).get(0),ruleRetry=ruleFirst.again();
+        eq(ruleFirst.retry,false);eq(ruleRetry.retry,true);eq(ruleRetry.pair,ruleFirst.pair);eq(ruleRetry.answer,ruleFirst.answer);
         for(int seed=0;seed<200;seed++)for(int script=0;script<2;script++){
             List<Kana> targets=Kana.lesson(script,seed%Kana.lessonCount());
             List<Quiz.Question> qs=Quiz.build(targets,Kana.upTo(script,seed%Kana.lessonCount()),10,new Random(seed));
