@@ -205,7 +205,7 @@ public final class HomeActivity extends Activity {
     }
     private int countDone(){int n=0;for(int i=0;i<lessonTotal();i++)if(progress.isDone(lessonKey(i)))n++;return n;}
     private void showInfo(){
-        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.6\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
+        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.2.7\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
     }
 
     // ---- lesson: look at each sound, then a short quiz ----
@@ -247,7 +247,7 @@ public final class HomeActivity extends Activity {
             TextView meaning=text(w.meaning,19,GREEN,true);meaning.setGravity(Gravity.CENTER);box.addView(meaning);gap(box,6);
             TextView hint=text("눌러서 듣기",12,MUTED,false);hint.setGravity(Gravity.CENTER);box.addView(hint);
             click(box,BG,18,LINE,()->speech.speak(w.ja,false));
-            face.addView(box,new LinearLayout.LayoutParams(-2,-2));
+            LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(-1,-2);blp.leftMargin=dp(24);blp.rightMargin=dp(24);face.addView(box,blp);
         }
         if(note!=null){gap(face,10);TextView n=text(note,13,MUTED,false);n.setGravity(Gravity.CENTER);n.setPadding(dp(28),0,dp(28),0);face.addView(n);}
     }
