@@ -300,6 +300,8 @@ public final class CameraTranslateActivity extends ComponentActivity {
     /** Claude-smoothed Korean when there is one, otherwise the on-device translation. */
     private String shown(String ja){String p=polished.get(ja);return p!=null&&!p.isEmpty()?p:translations.get(ja);}
 
+    /** ①…⑳, then (21)… — the same mark on the picture and in the list. */
+    static String mark(int i){return i<20?String.valueOf((char)(0x2460+i)):"("+(i+1)+")";}
     private String apiKey(){return getSharedPreferences("learn",MODE_PRIVATE).getString(Polisher.KEY_PREF,"").trim();}
     private void paintMode(){
         boolean claude=!apiKey().isEmpty();
@@ -316,7 +318,14 @@ public final class CameraTranslateActivity extends ComponentActivity {
             .setMessage("Anthropic API 키를 넣으면, 찍을 때마다 인식한 일본어 글자(사진은 보내지 않음)를 Claude("+Polisher.MODEL+")에 보내 자연스러운 한국어로 다듬어 보여 줘요. "
                 +"사용량만큼 요금이 나와요. 키는 이 폰에만 저장돼요.\n\n키가 없으면 기본 번역을 보여 주고, 'Claude로 다듬기'로 Claude 앱에 넘길 수 있어요.")
             .setView(box)
-            .setPositiveButton("저장",(d,w)->{getSharedPreferences("learn",MODE_PRIVATE).edit().putString(Polisher.KEY_PREF,input.getText().toString().trim()).apply();paintMode();})
+            .setPositiveButton("저장",(d,w)->{
+                // Pasted keys often carry line breaks or spaces from the browser; an API key never contains whitespace.
+                String key=input.getText().toString().replaceAll("\\s+","");
+                getSharedPreferences("learn",MODE_PRIVATE).edit().putString(Polisher.KEY_PREF,key).apply();paintMode();
+                if(key.startsWith("sk-ant-admin"))Toast.makeText(this,"관리자 키(sk-ant-admin)는 번역에 쓸 수 없어요. API Keys에서 일반 키를 만들어 주세요.",Toast.LENGTH_LONG).show();
+                else if(!key.isEmpty()&&!key.startsWith("sk-ant-api"))Toast.makeText(this,"보통 API 키는 sk-ant-api로 시작해요. 끝까지 복사됐는지 확인해 주세요.",Toast.LENGTH_LONG).show();
+                else if(!key.isEmpty())Toast.makeText(this,"저장했어요. 다음에 찍을 때부터 다듬어요.",Toast.LENGTH_SHORT).show();
+            })
             .setNeutralButton("키 만들기",(d,w)->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://console.anthropic.com/settings/keys")));}catch(RuntimeException e){Toast.makeText(this,"브라우저를 열지 못했어요",Toast.LENGTH_SHORT).show();}})
             .setNegativeButton("키 지우기",(d,w)->{getSharedPreferences("learn",MODE_PRIVATE).edit().remove(Polisher.KEY_PREF).apply();paintMode();})
             .show();
@@ -352,10 +361,11 @@ public final class CameraTranslateActivity extends ComponentActivity {
 
     private void fillList(){
         listBody.removeAllViews();
-        for(final Line line:lines){
+        for(int n=0;n<lines.size();n++){
+            final Line line=lines.get(n);
             String ko=shown(line.ja);
             TextView t=new TextView(this);t.setTextSize(15);t.setTextColor(INK);t.setPadding(dp(8),dp(8),dp(8),dp(8));
-            t.setText(line.ja+"\n"+(ko!=null?ko:(modelReady?"번역 중…":"(번역 자료 없음)")));
+            t.setText(mark(n)+" "+line.ja+"\n"+(ko!=null?ko:(modelReady?"번역 중…":"(번역 자료 없음)")));
             t.setTextLocale(java.util.Locale.JAPAN);
             t.setOnClickListener(v->showLine(line));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(4);
@@ -412,21 +422,42 @@ public final class CameraTranslateActivity extends ComponentActivity {
             drawn.clear();
             float minSize=TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,12,getResources().getDisplayMetrics());
             float maxSize=TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,20,getResources().getDisplayMetrics());
-            for(Line line:lines){
+            List<RectF> taken=new ArrayList<>();
+            for(int n=0;n<lines.size();n++){
+                Line line=lines.get(n);
                 RectF r=map(line.box);drawn.add(r);
                 String ko=shown(line.ja);
-                String shown=ko!=null?ko:line.ja;
+                String text=mark(n)+" "+(ko!=null?ko:line.ja);
                 label.setColor(ko!=null?INK:Color.GRAY);
-                label.setTextSize(Math.max(minSize,Math.min(maxSize,r.height()*0.45f)));
-                int width=(int)Math.max(r.width(),dp(120));
-                width=(int)Math.min(width,getWidth()-Math.max(0,r.left)-dp(4));
-                if(width<dp(40))continue;
-                StaticLayout layout=StaticLayout.Builder.obtain(shown,0,shown.length(),label,width).setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(4).build();
-                float left=Math.max(0,r.left),top=Math.max(0,Math.min(r.top,getHeight()-layout.getHeight()));
-                RectF bg=new RectF(left-dp(4),top-dp(2),left+layout.getWidth()+dp(4),top+layout.getHeight()+dp(2));
-                canvas.drawRoundRect(bg,dp(6),dp(6),box);
-                if(frozen)canvas.drawRoundRect(bg,dp(6),dp(6),edge);
-                canvas.save();canvas.translate(left,top);layout.draw(canvas);canvas.restore();
+                // Vertical writing (tall, narrow block) cannot carry a Korean label over it.
+                boolean vertical=r.height()>r.width()*1.3f;
+                StaticLayout layout=null;float left=0,top=0;RectF bg=null;
+                if(!vertical){
+                    label.setTextSize(Math.max(minSize,Math.min(maxSize,r.height()*0.45f)));
+                    int width=(int)Math.max(r.width(),dp(120));
+                    width=(int)Math.min(width,getWidth()-Math.max(0,r.left)-dp(4));
+                    if(width>=dp(40)){
+                        layout=StaticLayout.Builder.obtain(text,0,text.length(),label,width).setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(4).build();
+                        left=Math.max(0,r.left);top=Math.max(0,Math.min(r.top,getHeight()-layout.getHeight()));
+                        bg=new RectF(left-dp(4),top-dp(2),left+layout.getWidth()+dp(4),top+layout.getHeight()+dp(2));
+                        for(RectF t:taken)if(RectF.intersects(t,bg)){layout=null;break;}
+                    }
+                }
+                if(layout!=null){
+                    canvas.drawRoundRect(bg,dp(6),dp(6),box);
+                    if(frozen)canvas.drawRoundRect(bg,dp(6),dp(6),edge);
+                    canvas.save();canvas.translate(left,top);layout.draw(canvas);canvas.restore();
+                    taken.add(bg);
+                }else{
+                    // Outline the text and pin a numbered badge; the translation is in the list under the same number.
+                    canvas.drawRoundRect(r,dp(4),dp(4),edge);
+                    float radius=dp(13),cx=Math.max(radius,Math.min(getWidth()-radius,r.left)),cy=Math.max(radius,Math.min(getHeight()-radius,r.top));
+                    Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG);fill.setColor(GREEN);canvas.drawCircle(cx,cy,radius,fill);
+                    Paint num=new Paint(Paint.ANTI_ALIAS_FLAG);num.setColor(Color.WHITE);num.setTextAlign(Paint.Align.CENTER);num.setFakeBoldText(true);
+                    num.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,13,getResources().getDisplayMetrics()));
+                    String nb=String.valueOf(n+1);canvas.drawText(nb,cx,cy-(num.ascent()+num.descent())/2,num);
+                    taken.add(new RectF(cx-radius,cy-radius,cx+radius,cy+radius));
+                }
             }
         }
         @Override public boolean onTouchEvent(MotionEvent e){

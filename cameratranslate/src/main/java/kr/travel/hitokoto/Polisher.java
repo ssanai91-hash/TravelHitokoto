@@ -54,9 +54,7 @@ final class Polisher {
             try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
             int code=c.getResponseCode();
             String text=read(code>=400?c.getErrorStream():c.getInputStream());
-            if(code==401)throw new Exception("API 키가 맞지 않아요");
-            if(code==429)throw new Exception("요청이 많아요. 잠시 뒤 다시 찍어 주세요");
-            if(code>=400)throw new Exception("Claude 응답 오류 "+code);
+            if(code>=400)throw new Exception(explain(code,text));
             JSONArray content=new JSONObject(text).getJSONArray("content");
             StringBuilder answer=new StringBuilder();
             for(int i=0;i<content.length();i++){JSONObject part=content.getJSONObject(i);if("text".equals(part.optString("type")))answer.append(part.optString("text"));}
@@ -70,6 +68,20 @@ final class Polisher {
             if(lines.size()!=input.size())throw new Exception("다듬은 번역의 줄 수가 맞지 않아요");
             return new Result(lines,json.optString("note",""));
         }finally{c.disconnect();}
+    }
+
+    /** Turns an API error into what to do about it, keeping the server's own reason. */
+    static String explain(int code,String body){
+        String type="",message="";
+        try{JSONObject e=new JSONObject(body).getJSONObject("error");type=e.optString("type");message=e.optString("message");}catch(Exception ignored){}
+        String lower=message.toLowerCase(java.util.Locale.ROOT);
+        if(lower.contains("credit balance"))return "크레딧이 부족해요. 콘솔 Billing에서 충전해 주세요";
+        if(code==401)return "API 키가 맞지 않아요. API Keys에서 새 키를 만들어 처음부터 끝까지 복사해 넣어 주세요";
+        if(code==403)return "이 키로는 쓸 수 없어요(권한 없음): "+message;
+        if(code==404)return "모델을 찾지 못했어요("+MODEL+"): "+message;
+        if(code==429)return "요청이 많아요. 잠시 뒤 다시 찍어 주세요";
+        if(code==529||code>=500)return "Claude 서버가 바빠요. 잠시 뒤 다시 찍어 주세요";
+        return "Claude 오류 "+code+(type.isEmpty()?"":" "+type)+(message.isEmpty()?"":": "+message);
     }
 
     private static String read(InputStream in) throws Exception {

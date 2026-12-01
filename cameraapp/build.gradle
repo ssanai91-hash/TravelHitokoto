@@ -4,7 +4,7 @@ android {
     namespace 'kr.travel.hitokoto.camera'
     compileSdk 35
     defaultConfig {
-        applicationId 'kr.travel.hitokoto.camera'; minSdk 26; targetSdk 35; versionCode 3; versionName '0.5.3'
+        applicationId 'kr.travel.hitokoto.camera'; minSdk 26; targetSdk 35; versionCode 4; versionName '0.5.4'
         // 64-bit ARM only (Galaxy and nearly all current phones): ML Kit otherwise ships natives for four ABIs.
         ndk { abiFilters 'arm64-v8a' }
     }
