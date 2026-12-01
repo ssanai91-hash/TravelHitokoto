@@ -13,7 +13,13 @@
 - 음성은 VOICEVOX:玄野武宏, normal style 11의 사전 생성 Ogg로 앱에 포함한다. pitch는 변경하지 않는다. 천천히 듣기는 속도만 0.8배이며 동일한 목소리다.
 - 문장·수량을 추가/수정하면 tools/ExportVoice.java로 전체 재생 조합을 추출하고 음성을 함께 생성한다. tools/check_voice_assets.py가 누락된 음성이 있으면 빌드를 중단한다. 여성/기기 TTS로 조용히 대체하지 않는다.
 - 음성 크레딧과 NOTICE-VOICE.txt를 앱 정보와 소스에 유지한다. 기존 모든 음성 설정 값과 변조 캐시는 업데이트 후 제거한다. 즐겨찾기는 삭제하지 않는다.
-- 버전을 바꿀 때 AndroidManifest.xml, app/build.gradle, build_apk.py, 앱 정보, 문서를 함께 수정한다.
+- 버전을 바꿀 때 app/build.gradle(versionCode/versionName), 앱 정보(HomeActivity·MainActivity), User-Agent(FreeInputEngine·VoiceResources), 문서를 함께 수정한다. 0.5.0부터 매니페스트와 build_apk.py에는 버전이 없다.
+
+## 0.5.0 빌드·카메라 번역
+
+- 빌드는 Gradle(`gradle :app:assembleRelease`)이다. build_apk.py는 은퇴했다. APK는 GitHub Actions(android-apk.yml)가 main push마다 만들어 `latest-apk` 릴리스에 올린다. 서명 키가 signing/travel-test.jks와 다르면 빌드가 실패해야 한다(기존 설치본 업데이트 유지).
+- AndroidX·ML Kit를 쓰는 클래스(CameraTranslateActivity)는 HomeActivity에서 클래스 이름으로만 연다. 순수 Java 도구(run_tests.sh, check_voice_assets.py)는 android·androidx·com.google·JNA import가 있는 소스를 제외하고 컴파일한다.
+- 카메라 번역은 기기 안 ML Kit만 쓴다(클라우드 API·키·유료 서비스 금지 유지). 카메라 영상·사진은 저장·전송하지 않는다. CAMERA 권한은 이 화면에서만 쓴다. Google 번역 외부 앱 버튼은 사용자 요청으로 유지한다.
 
 ## 0.4.0 Lv 1
 

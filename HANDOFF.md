@@ -14,6 +14,15 @@
 - 실제 작업 공간 파일이 존재하는 경로만 링크한다. 파일이 사라졌다면 저장된 최신 파일을 먼저 가져온다.
 - 다운로드 방식만 바꿀 때는 버전을 올리거나 다시 빌드하지 않는다.
 
+## 0.5.0 앱 안 카메라 번역 · Gradle 빌드 · APK 자동 배포
+
+- **빌드가 Gradle로 바뀌었다.** CameraX·ML Kit(AndroidX/Google Maven 의존성)는 build_apk.py로 패키징할 수 없어서 build_apk.py는 안내만 출력하고 끝난다. 버전은 app/build.gradle의 versionCode/versionName 한 곳에서 정한다(매니페스트의 package·uses-sdk·버전 표기는 AGP 8 규칙에 따라 제거).
+- **GitHub Actions `android-apk.yml`**(main에 push할 때마다): 리소스 복원(restore_resources.py) → tools/run_tests.sh → import_osaka_content.py·check_voice_assets.py → `gradle :app:assembleRelease`(Gradle 8.11.1, AGP 8.9.2, JDK 17) → APK 서명 인증서 SHA-256이 signing/travel-test.jks와 같은지 확인(다르면 실패) → artifact와 **`latest-apk` 릴리스**(https://github.com/ssanai91-hash/TravelHitokoto/releases/tag/latest-apk)에 `TravelHitokoto-<버전>.apk`, SHA256SUMS.txt 게시. 폰 브라우저에서 바로 받아 설치하면 기존 앱 위에 업데이트된다. 0.5.0 APK는 약 94MB(일본어 글자 인식 모델 포함).
+- **카메라 번역(우리 앱)** `CameraTranslateActivity`: CameraX 실시간 미리보기 + ML Kit 일본어 글자 인식(기기 안, 모델 내장) + ML Kit 일→한 번역(처음 한 번 약 30MB 받은 뒤 오프라인). 0.6초마다 화면을 읽어 글자 덩어리 위에 한국어를 겹쳐 그린다(미리보기·분석 모두 16:9, FILL_CENTER 좌표 변환). "멈추고 보기"는 그 순간 화면을 고정하고 문장 목록을 띄우며, 문장·글자 상자를 누르면 "내 문장에 저장"/복사. 사진은 저장·전송하지 않는다. CAMERA 권한은 이 화면에서만 요청.
+- `SavedSentences`(순수 Java): 저장한 문장(최신순, 중복 없음, 최대 100, prefs "camera_saved"). 더보기 "카메라로 저장한 문장"에서 보고 복사·전체 삭제. Claude 수업 요청문에 최근 5개와 "읽는 법·뜻 설명, 어색한 번역 바로잡기" 요청이 들어간다.
+- 더보기 순서: 카메라 번역(우리 앱) / 카메라로 저장한 문장 / Google 번역 카메라(0.4.2의 외부 앱 버튼, 사용자 요청으로 유지) / 여행 문장 / …
+- 한계: 한자 읽는 법(후리가나)은 ML Kit가 주지 않아 표시하지 않는다. 번역은 Google 번역 앱보다 한 단계 낮은 기계 번역이다. 실기기 화면·글자 위치 맞춤·번역 품질·권한 흐름은 미확인.
+
 ## 0.4.2 카메라 번역 버튼 수정
 
 - 0.4.1에서 Google 번역이 없는 기기는 googleapp://lens로 넘어갔는데, 갤럭시의 Google 앱이 이 주소를 받고 아무것도 띄우지 않아 "버튼이 작동 안 함"으로 보였다(사용자 보고). 확실하지 않은 렌즈 주소를 뺐다.
