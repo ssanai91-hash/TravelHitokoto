@@ -64,6 +64,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import android.content.Intent;
+import android.net.Uri;
+import android.widget.EditText;
 
 /**
  * In-app camera translation. Default: aim, press "찍어서 번역", and that one frame is read once (ML Kit
@@ -90,6 +93,11 @@ public final class CameraTranslateActivity extends ComponentActivity {
     private boolean modelReady,modelFailed,liveMode;
     /** Bumped on every capture and on "다시 찍기", so a late result from an old capture is ignored. */
     private int captureId;
+    /** Claude-smoothed Korean for the current capture (ja → ko) and its one-line note; cleared on "다시 찍기". */
+    private final Map<String,String> polished=new java.util.HashMap<>();
+    private String polishNote="";
+    private ExecutorService network;
+    private TextView modeChip,claudeButton;
     private final Map<String,String> translations=new LinkedHashMap<String,String>(64,0.75f,true){
         @Override protected boolean removeEldestEntry(Map.Entry<String,String> e){return size()>300;}
     };
@@ -129,10 +137,20 @@ public final class CameraTranslateActivity extends ComponentActivity {
         status.setBackground(shape(Color.argb(235,246,243,236),18,0));
         FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);sp.topMargin=dp(12);sp.leftMargin=dp(16);sp.rightMargin=dp(16);
         chrome.addView(status,sp);
+        modeChip=new TextView(this);modeChip.setTextSize(12);modeChip.setGravity(Gravity.CENTER);modeChip.setPadding(dp(10),dp(6),dp(10),dp(6));
+        modeChip.setTypeface(modeChip.getTypeface(),android.graphics.Typeface.BOLD);modeChip.setOnClickListener(v->showKeyDialog());
+        FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END);mp.topMargin=dp(56);mp.rightMargin=dp(16);
+        chrome.addView(modeChip,mp);paintMode();
 
         LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(LinearLayout.VERTICAL);
         listPanel=new LinearLayout(this);listPanel.setOrientation(LinearLayout.VERTICAL);listPanel.setBackground(shape(BG,18,0));listPanel.setPadding(dp(12),dp(10),dp(12),dp(10));listPanel.setVisibility(View.GONE);
-        TextView listTitle=new TextView(this);listTitle.setText("문장을 누르면 저장하거나 복사할 수 있어요");listTitle.setTextSize(13);listTitle.setTextColor(Color.rgb(110,110,100));listPanel.addView(listTitle);
+        LinearLayout head=new LinearLayout(this);head.setOrientation(LinearLayout.HORIZONTAL);head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView listTitle=new TextView(this);listTitle.setText("문장을 누르면 저장·복사할 수 있어요");listTitle.setTextSize(13);listTitle.setTextColor(Color.rgb(110,110,100));
+        head.addView(listTitle,new LinearLayout.LayoutParams(0,-2,1));
+        claudeButton=button("Claude로 다듬기",false,this::sendToClaudeApp);claudeButton.setTextSize(13);
+        head.addView(claudeButton,new LinearLayout.LayoutParams(-2,dp(36)));
+        listPanel.addView(head);
+        paintMode();
         ScrollView scroll=new ScrollView(this);listBody=new LinearLayout(this);listBody.setOrientation(LinearLayout.VERTICAL);scroll.addView(listBody);
         listPanel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(220)));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);bottom.addView(listPanel,lp);
@@ -158,7 +176,7 @@ public final class CameraTranslateActivity extends ComponentActivity {
 
         recognizer=TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
         translator=Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(TranslateLanguage.JAPANESE).setTargetLanguage(TranslateLanguage.KOREAN).build());
-        analysisThread=Executors.newSingleThreadExecutor();
+        analysisThread=Executors.newSingleThreadExecutor();network=Executors.newSingleThreadExecutor();
         setStatus("번역 준비 중… (처음 한 번 약 30MB를 받아요)");
         translator.downloadModelIfNeeded(new DownloadConditions.Builder().build())
             .addOnSuccessListener(v->{modelReady=true;if(!frozen)setStatus(idleHint());for(Line l:lines)translate(l.ja);overlay.invalidate();})
@@ -266,22 +284,76 @@ public final class CameraTranslateActivity extends ComponentActivity {
                 .addOnSuccessListener(text->{
                     if(id!=captureId||!frozen)return;
                     onText(text,frame.getWidth(),frame.getHeight());fillList();
+                    if(!lines.isEmpty()&&!apiKey().isEmpty()){polish(id);return;}
                     setStatus(lines.isEmpty()?"일본어를 찾지 못했어요. 글자를 더 크게 비추고 '다시 찍기'를 눌러 주세요."
                         :modelReady?"글자나 문장을 누르면 저장·복사할 수 있어요":modelFailed?"번역 자료가 없어 일본어만 보여요":"번역 준비 중…");
                 })
                 .addOnFailureListener(e->{if(id==captureId)setStatus("글자를 읽지 못했어요. '다시 찍기'를 눌러 주세요.");});
         }else{
-            frozen=false;captureId++;still.setVisibility(View.GONE);still.setImageBitmap(null);
+            frozen=false;captureId++;still.setVisibility(View.GONE);still.setImageBitmap(null);polished.clear();polishNote="";
             lines=new ArrayList<>();freezeButton.setText("찍어서 번역");listPanel.setVisibility(View.GONE);
             setStatus(idleHint());
         }
         overlay.invalidate();
     }
 
+    /** Claude-smoothed Korean when there is one, otherwise the on-device translation. */
+    private String shown(String ja){String p=polished.get(ja);return p!=null&&!p.isEmpty()?p:translations.get(ja);}
+
+    private String apiKey(){return getSharedPreferences("learn",MODE_PRIVATE).getString(Polisher.KEY_PREF,"").trim();}
+    private void paintMode(){
+        boolean claude=!apiKey().isEmpty();
+        modeChip.setText(claude?"번역: Claude 다듬기":"번역: 기본 (설정)");
+        modeChip.setTextColor(claude?Color.WHITE:GREEN);modeChip.setBackground(shape(claude?GREEN:BG,16,claude?0:LINE));
+        if(claudeButton!=null)claudeButton.setText(claude?"Claude 앱에서 더 묻기":"Claude로 다듬기");
+    }
+    private void showKeyDialog(){
+        final EditText input=new EditText(this);input.setSingleLine(true);input.setHint("sk-ant-…");
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setText(apiKey());
+        LinearLayout box=new LinearLayout(this);box.setPadding(dp(20),dp(4),dp(20),0);box.addView(input,new LinearLayout.LayoutParams(-1,-2));
+        new AlertDialog.Builder(this).setTitle("Claude로 번역 다듬기")
+            .setMessage("Anthropic API 키를 넣으면, 찍을 때마다 인식한 일본어 글자(사진은 보내지 않음)를 Claude("+Polisher.MODEL+")에 보내 자연스러운 한국어로 다듬어 보여 줘요. "
+                +"사용량만큼 요금이 나와요. 키는 이 폰에만 저장돼요.\n\n키가 없으면 기본 번역을 보여 주고, 'Claude로 다듬기'로 Claude 앱에 넘길 수 있어요.")
+            .setView(box)
+            .setPositiveButton("저장",(d,w)->{getSharedPreferences("learn",MODE_PRIVATE).edit().putString(Polisher.KEY_PREF,input.getText().toString().trim()).apply();paintMode();})
+            .setNeutralButton("키 만들기",(d,w)->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://console.anthropic.com/settings/keys")));}catch(RuntimeException e){Toast.makeText(this,"브라우저를 열지 못했어요",Toast.LENGTH_SHORT).show();}})
+            .setNegativeButton("키 지우기",(d,w)->{getSharedPreferences("learn",MODE_PRIVATE).edit().remove(Polisher.KEY_PREF).apply();paintMode();})
+            .show();
+    }
+    /** Option 2: smooth the whole capture in one Claude API call; on failure keep the on-device translation. */
+    private void polish(final int id){
+        final String key=apiKey();
+        final List<String> ja=new ArrayList<>();for(Line l:lines)ja.add(l.ja);
+        setStatus("Claude가 번역을 다듬는 중…");
+        network.execute(()->{
+            String error=null;Polisher.Result result=null;
+            try{result=Polisher.polish(key,ja);}catch(Exception e){error=e.getMessage();}
+            final Polisher.Result r=result;final String err=error;
+            runOnUiThread(()->{
+                if(id!=captureId||!frozen)return;
+                if(r!=null){
+                    for(int i=0;i<ja.size()&&i<r.lines.size();i++)polished.put(ja.get(i),r.lines.get(i));
+                    polishNote=r.note;setStatus(polishNote.isEmpty()?"Claude가 다듬은 번역이에요":polishNote);
+                }else setStatus("다듬지 못했어요 ("+(err==null?"인터넷 확인":err)+") · 기본 번역을 보여 줘요");
+                fillList();overlay.invalidate();
+            });
+        });
+    }
+    /** Option 1: hand the recognised Japanese to the Claude app with a request for a natural translation. */
+    private void sendToClaudeApp(){
+        if(lines.isEmpty()){Toast.makeText(this,"먼저 '찍어서 번역'으로 글자를 읽어 주세요",Toast.LENGTH_SHORT).show();return;}
+        StringBuilder t=new StringBuilder("카메라로 찍은 일본어야. 직역하지 말고 자연스러운 한국어로 번역해 줘. 메뉴나 상품이면 무엇인지 짧게 설명하고, 읽는 법(히라가나)도 붙여 줘. 주문하거나 물어볼 때 쓸 일본어 한 문장도 알려 줘.\n\n");
+        for(Line l:lines)t.append(l.ja).append("\n");
+        Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,t.toString().trim());
+        try{startActivity(new Intent(send).setPackage("com.anthropic.claude"));}
+        catch(RuntimeException e){startActivity(Intent.createChooser(send,"Claude 앱에 보내기"));}
+    }
+
     private void fillList(){
         listBody.removeAllViews();
         for(final Line line:lines){
-            String ko=translations.get(line.ja);
+            String ko=shown(line.ja);
             TextView t=new TextView(this);t.setTextSize(15);t.setTextColor(INK);t.setPadding(dp(8),dp(8),dp(8),dp(8));
             t.setText(line.ja+"\n"+(ko!=null?ko:(modelReady?"번역 중…":"(번역 자료 없음)")));
             t.setTextLocale(java.util.Locale.JAPAN);
@@ -292,7 +364,7 @@ public final class CameraTranslateActivity extends ComponentActivity {
     }
 
     private void showLine(Line line){
-        final String ko=translations.get(line.ja);
+        final String ko=shown(line.ja);
         new AlertDialog.Builder(this).setTitle(line.ja)
             .setMessage((ko!=null?ko:"아직 번역이 없어요.")+"\n\n기계 번역이라 어색할 수 있어요. "+(standalone()?"저장해 두면 '저장 목록'에서 다시 볼 수 있어요.":"저장해 두면 더보기 > 카메라로 저장한 문장에서 다시 보고, Claude 수업 요청문에도 들어가요."))
             .setPositiveButton("내 문장에 저장",(d,w)->save(line.ja,ko==null?"":ko))
@@ -312,6 +384,7 @@ public final class CameraTranslateActivity extends ComponentActivity {
 
     @Override protected void onDestroy(){
         if(analysisThread!=null)analysisThread.shutdown();
+        if(network!=null)network.shutdownNow();
         if(recognizer!=null)recognizer.close();
         if(translator!=null)translator.close();
         super.onDestroy();
@@ -341,7 +414,7 @@ public final class CameraTranslateActivity extends ComponentActivity {
             float maxSize=TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,20,getResources().getDisplayMetrics());
             for(Line line:lines){
                 RectF r=map(line.box);drawn.add(r);
-                String ko=translations.get(line.ja);
+                String ko=shown(line.ja);
                 String shown=ko!=null?ko:line.ja;
                 label.setColor(ko!=null?INK:Color.GRAY);
                 label.setTextSize(Math.max(minSize,Math.min(maxSize,r.height()*0.45f)));

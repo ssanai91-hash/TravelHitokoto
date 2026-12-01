@@ -1,0 +1,79 @@
+package kr.travel.hitokoto;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Smooths camera translations with the Claude API, using the learner's own API key stored only on the phone.
+ * All recognised lines go in one request so the model sees the whole sign or menu; it returns natural Korean
+ * for each line plus a one-line note on what the picture is. Only the recognised Japanese text is sent, never
+ * the picture. Blocking: call off the main thread.
+ */
+final class Polisher {
+    static final String KEY_PREF="anthropic_key";
+    static final String MODEL="claude-haiku-5-5";
+    private static final String ENDPOINT="https://api.anthropic.com/v1/messages";
+    private static final int MAX_LINES=40,MAX_CHARS=300;
+
+    static final class Result {
+        final List<String> lines;final String note;
+        Result(List<String> lines,String note){this.lines=lines;this.note=note;}
+    }
+
+    private static final String SYSTEM="너는 일본어 간판·메뉴판·안내문을 한국 여행자에게 옮겨 주는 번역가다. "
+        +"직역하지 말고 한국 사람이 실제로 쓰는 자연스럽고 매끄러운 한국어로 옮긴다. "
+        +"음식·상품 이름은 '일본어 발음(무엇인지 짧은 설명)'처럼 알아보기 쉽게 쓴다. 가격·시간·숫자는 그대로 둔다. "
+        +"글자 인식 오류로 보이는 글자는 문맥으로 바로잡되, 없는 내용을 지어내지 않는다.";
+
+    /** Returns natural Korean per line (same order and count) and a short note; throws with a readable message on failure. */
+    static Result polish(String apiKey,List<String> japanese) throws Exception {
+        List<String> input=new ArrayList<>();
+        for(String s:japanese){if(input.size()==MAX_LINES)break;input.add(s.length()>MAX_CHARS?s.substring(0,MAX_CHARS):s);}
+        String user="다음은 카메라로 찍은 화면에서 인식한 일본어 글자 덩어리 목록(JSON 배열)이다.\n"
+            +"같은 순서, 같은 개수로 번역해서 JSON 객체 하나만 출력해. 다른 말은 쓰지 마.\n"
+            +"형식: {\"lines\":[\"번역1\",\"번역2\",...],\"note\":\"이 화면이 무엇인지와 알아 두면 좋은 점을 한두 문장\"}\n\n"
+            +new JSONArray(input).toString();
+        JSONObject body=new JSONObject();
+        body.put("model",MODEL);body.put("max_tokens",2000);body.put("system",SYSTEM);
+        body.put("messages",new JSONArray().put(new JSONObject().put("role","user").put("content",user)));
+
+        HttpURLConnection c=(HttpURLConnection)new URL(ENDPOINT).openConnection();
+        try{
+            c.setConnectTimeout(10000);c.setReadTimeout(30000);c.setDoOutput(true);c.setRequestMethod("POST");
+            c.setRequestProperty("x-api-key",apiKey);
+            c.setRequestProperty("anthropic-version","2023-06-01");
+            c.setRequestProperty("content-type","application/json");
+            try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+            int code=c.getResponseCode();
+            String text=read(code>=400?c.getErrorStream():c.getInputStream());
+            if(code==401)throw new Exception("API 키가 맞지 않아요");
+            if(code==429)throw new Exception("요청이 많아요. 잠시 뒤 다시 찍어 주세요");
+            if(code>=400)throw new Exception("Claude 응답 오류 "+code);
+            JSONArray content=new JSONObject(text).getJSONArray("content");
+            StringBuilder answer=new StringBuilder();
+            for(int i=0;i<content.length();i++){JSONObject part=content.getJSONObject(i);if("text".equals(part.optString("type")))answer.append(part.optString("text"));}
+            String raw=answer.toString();
+            int a=raw.indexOf('{'),b=raw.lastIndexOf('}');
+            if(a<0||b<a)throw new Exception("다듬은 번역을 읽지 못했어요");
+            JSONObject json=new JSONObject(raw.substring(a,b+1));
+            JSONArray arr=json.getJSONArray("lines");
+            List<String> lines=new ArrayList<>();
+            for(int i=0;i<arr.length();i++)lines.add(arr.optString(i,""));
+            if(lines.size()!=input.size())throw new Exception("다듬은 번역의 줄 수가 맞지 않아요");
+            return new Result(lines,json.optString("note",""));
+        }finally{c.disconnect();}
+    }
+
+    private static String read(InputStream in) throws Exception {
+        if(in==null)return "";
+        try(InputStream s=in){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=s.read(buf))>0)b.write(buf,0,n);return b.toString("UTF-8");}
+    }
+}
