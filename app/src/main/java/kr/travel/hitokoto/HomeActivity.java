@@ -212,7 +212,10 @@ public final class HomeActivity extends Activity {
 
     private View moreView(){
         LinearLayout c=page("더보기");
-        put(c,moreRow("카메라 번역","간판·메뉴판을 비추면 한국어로 (Google 번역 카메라)",this::openCameraTranslate),0);
+        // In-app camera translation (ML Kit). Started by name so the pure-Java tools never need AndroidX on the classpath.
+        put(c,moreRow("카메라 번역","간판·메뉴판을 비추면 글자 위에 한국어가 떠요 (우리 앱, 오프라인)",()->startActivity(new Intent().setClassName(this,"kr.travel.hitokoto.CameraTranslateActivity"))),0);
+        put(c,moreRow("카메라로 저장한 문장","카메라 번역에서 저장한 일본어 "+savedSentences().size()+"개",this::showSavedSentences),10);
+        put(c,moreRow("Google 번역 카메라","Google 번역·휴대폰 카메라로 열기 (외부 앱)",this::openCameraTranslate),10);
         put(c,moreRow("여행 문장","주문·질문 문장을 골라 바로 말하기",()->startActivity(new Intent(this,MainActivity.class))),10);
         put(c,moreRow("학습 안내","히라가나·가타카나와 배우는 방법",()->showGuide(0)),10);
         put(c,moreRow("내 기록 · Claude 수업","진도와 약한 곳 보기, Claude 대화 수업 요청문 복사",this::showRecord),10);
@@ -279,6 +282,19 @@ public final class HomeActivity extends Activity {
         catch(RuntimeException e){toast("열 수 있는 앱을 찾지 못했어요");return false;}
     }
     private void toast(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();}
+    private SavedSentences savedSentences(){return SavedSentences.parse(prefs.getString("camera_saved",""));}
+    private void showSavedSentences(){
+        final SavedSentences saved=savedSentences();
+        if(saved.size()==0){toast("아직 저장한 문장이 없어요. 카메라 번역에서 '멈추고 보기' → 문장을 눌러 저장해요.");return;}
+        StringBuilder b=new StringBuilder();
+        for(SavedSentences.Item i:saved.items())b.append(i.ja).append("\n").append(i.ko.isEmpty()?"(번역 없음)":i.ko).append("\n\n");
+        final String all=b.toString().trim();
+        new android.app.AlertDialog.Builder(this).setTitle("카메라로 저장한 문장 ("+saved.size()+")").setMessage(all+"\n\n기계 번역이라 어색할 수 있어요. Claude 수업 요청문에 최근 문장이 들어가니 뜻과 읽는 법을 물어보세요.")
+            .setPositiveButton("복사",(d,w)->copy("카메라로 저장한 문장",all))
+            .setNeutralButton("모두 지우기",(d,w)->new android.app.AlertDialog.Builder(this).setMessage("저장한 문장을 모두 지울까요?")
+                .setPositiveButton("지우기",(d2,w2)->{prefs.edit().remove("camera_saved").apply();showTab(tab);}).setNegativeButton("취소",null).show())
+            .setNegativeButton("닫기",null).show();
+    }
     private void copy(String label,String text){
         ((ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(label,text));
         android.widget.Toast.makeText(this,"복사했어요",android.widget.Toast.LENGTH_SHORT).show();
@@ -297,6 +313,12 @@ public final class HomeActivity extends Activity {
         if(!ww.isEmpty()){p.append("약한 단어: ");for(int i=0;i<ww.size();i++){Vocab.Word w=Vocab.byKey(ww.get(i));if(w!=null)p.append(i>0?", ":"").append(w.kana);}p.append("\n");}
         List<String> wk=progress.weak(6);
         if(!wk.isEmpty()){p.append("약한 글자: ");for(int i=0;i<wk.size();i++){Kana k=Kana.byId(wk.get(i));if(k!=null)p.append(i>0?", ":"").append(k.glyph());}p.append("\n");}
+        List<SavedSentences.Item> seen=savedSentences().items();
+        if(!seen.isEmpty()){
+            p.append("최근 카메라로 본 일본어(기계 번역 포함):\n");
+            for(int i=0;i<Math.min(5,seen.size());i++)p.append("- ").append(seen.get(i).ja).append(seen.get(i).ko.isEmpty()?"":" → "+seen.get(i).ko).append("\n");
+            p.append("이 문장들의 읽는 법과 뜻을 쉽게 설명하고, 번역이 어색하면 바로잡아 줘.\n");
+        }
         p.append("\n요청: 위의 아는 단어 위주로 5분 정도 아주 쉬운 일본어 대화 연습을 해 줘. ");
         p.append("너는 일본어로 한 번에 한 문장만 말하고, 나는 일본어로 대답할게. 일본어는 히라가나로 쓰고(가타카나 외래어는 그대로), 처음 나오는 표현만 한국어 뜻을 괄호로 붙여 줘. ");
         p.append("내 대답이 틀리면 한국어로 짧게 고쳐 주고 자연스러운 말투도 알려 줘. 약한 단어는 일부러 한 번씩 써 줘. 끝나면 오늘 실수 3가지와 다음에 연습할 표현 3개를 정리해 줘.");
@@ -304,7 +326,7 @@ public final class HomeActivity extends Activity {
     }
     private int countDone(){int n=0;for(int i=0;i<lessonTotal();i++)if(progress.isDone(lessonKey(i)))n++;return n;}
     private void showInfo(){
-        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.4.2\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
+        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.5.0\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
     }
 
     // ---- lesson: look at each sound, then a short quiz ----

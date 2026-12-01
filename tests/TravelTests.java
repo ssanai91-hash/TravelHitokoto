@@ -141,6 +141,13 @@ public class TravelTests {
         eq(vp.vocabDue(301,10),Arrays.asList("v:u1-01","v:u1-02"));eq(vp.vocabWeak(5),Arrays.asList("v:u1-02"));eq(vp.weak(5).isEmpty(),true);
         vp.answer("v:u1-01",true,301);eq(vp.vocabConfirmed(),1);eq(vp.confirmed(),0);
         eq(Progress.parse(vp.serialize()).serialize(),vp.serialize());
+        // 0.5.0 camera sentences: newest first, no duplicates, capped, tabs and newlines cannot break the format.
+        SavedSentences ss=new SavedSentences();
+        eq(ss.add("駅はどこですか","역은 어디입니까"),true);eq(ss.add("  ","x"),false);ss.add("ラーメン\t600円","라멘\n600엔");ss.add("駅はどこですか","역은 어디예요");
+        eq(ss.size(),2);eq(ss.items().get(0).ja,"駅はどこですか");eq(ss.items().get(0).ko,"역은 어디예요");eq(ss.items().get(1).ja,"ラーメン 600円");eq(ss.items().get(1).ko,"라멘 600엔");
+        eq(SavedSentences.parse(ss.serialize()).serialize(),ss.serialize());eq(SavedSentences.parse("broken\n").size(),0);
+        for(int i=0;i<150;i++)ss.add("あ"+i,"");eq(ss.size(),SavedSentences.MAX);eq(ss.items().get(0).ja,"あ149");
+        eq(SavedSentences.hasJapanese("SALE 50%"),false);eq(SavedSentences.hasJapanese("営業中"),true);eq(SavedSentences.hasJapanese("ラーメン"),true);
         // Same-day repeats never promote; the next day's review does. Writing never touches reading.
         Progress sd=new Progress();
         sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);sd.answer("h:あ",true,200);
