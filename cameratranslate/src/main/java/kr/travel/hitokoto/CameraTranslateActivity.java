@@ -346,7 +346,7 @@ public final class CameraTranslateActivity extends ComponentActivity {
                 dialog.dismiss();
             });
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
-                final String key=cleanKey(input.getText().toString());saveKey(key,cleanKey(wsInput.getText().toString()));
+                final String key=cleanKey(input.getText().toString());final String ws=cleanKey(wsInput.getText().toString());saveKey(key,ws);
                 String warn=keyWarning(key);
                 if(key.isEmpty()){Toast.makeText(this,"키를 먼저 붙여 넣어 주세요.",Toast.LENGTH_SHORT).show();return;}
                 final AlertDialog wait=new AlertDialog.Builder(this).setMessage("Anthropic 서버에 연결해 보는 중…").setCancelable(false).show();
