@@ -213,7 +213,7 @@ public final class HomeActivity extends Activity {
     private View moreView(){
         LinearLayout c=page("더보기");
         // In-app camera translation (ML Kit). Started by name so the pure-Java tools never need AndroidX on the classpath.
-        put(c,moreRow("카메라 번역","간판·메뉴판을 비추면 글자 위에 한국어가 떠요 (우리 앱, 오프라인)",()->startActivity(new Intent().setClassName(this,"kr.travel.hitokoto.CameraTranslateActivity"))),0);
+        put(c,moreRow("카메라 번역","비추고 찍으면 그 화면을 고정해 한국어로 (우리 앱, 오프라인)",()->startActivity(new Intent().setClassName(this,"kr.travel.hitokoto.CameraTranslateActivity"))),0);
         put(c,moreRow("카메라로 저장한 문장","카메라 번역에서 저장한 일본어 "+savedSentences().size()+"개",this::showSavedSentences),10);
         put(c,moreRow("Google 번역 카메라","Google 번역·휴대폰 카메라로 열기 (외부 앱)",this::openCameraTranslate),10);
         put(c,moreRow("여행 문장","주문·질문 문장을 골라 바로 말하기",()->startActivity(new Intent(this,MainActivity.class))),10);
@@ -285,7 +285,7 @@ public final class HomeActivity extends Activity {
     private SavedSentences savedSentences(){return SavedSentences.parse(prefs.getString("camera_saved",""));}
     private void showSavedSentences(){
         final SavedSentences saved=savedSentences();
-        if(saved.size()==0){toast("아직 저장한 문장이 없어요. 카메라 번역에서 '멈추고 보기' → 문장을 눌러 저장해요.");return;}
+        if(saved.size()==0){toast("아직 저장한 문장이 없어요. 카메라 번역에서 '찍어서 번역' → 문장을 눌러 저장해요.");return;}
         StringBuilder b=new StringBuilder();
         for(SavedSentences.Item i:saved.items())b.append(i.ja).append("\n").append(i.ko.isEmpty()?"(번역 없음)":i.ko).append("\n\n");
         final String all=b.toString().trim();
@@ -326,7 +326,7 @@ public final class HomeActivity extends Activity {
     }
     private int countDone(){int n=0;for(int i=0;i<lessonTotal();i++)if(progress.isDone(lessonKey(i)))n++;return n;}
     private void showInfo(){
-        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.5.0\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
+        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.5.1\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
     }
 
     // ---- lesson: look at each sound, then a short quiz ----

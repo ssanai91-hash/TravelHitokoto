@@ -66,10 +66,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * In-app camera translation: live camera, Japanese text recognised on the phone (ML Kit), each block
- * translated to Korean offline (ML Kit, ~30 MB model downloaded once) and drawn over the text. "멈추고 보기"
- * freezes the frame and lists the lines; a line can be saved to "카메라로 저장한 문장" for study.
- * Frames are never stored or uploaded.
+ * In-app camera translation. Default: aim, press "찍어서 번역", and that one frame is read once (ML Kit
+ * Japanese text recognition on the phone), translated to Korean offline (ML Kit, ~30 MB model downloaded
+ * once) and held still with the Korean drawn over the text, so a shaking hand no longer re-translates.
+ * The frame lives only in memory until "다시 찍기"; nothing is stored or uploaded. Optional "실시간" mode
+ * re-reads the live camera every 0.6 s. A line can be saved to "카메라로 저장한 문장" for study.
  */
 public final class CameraTranslateActivity extends ComponentActivity {
     private static final int CAMERA_REQUEST=11,BG=Color.rgb(246,243,236),INK=Color.rgb(30,43,35),GREEN=Color.rgb(29,85,69),LINE=Color.rgb(213,213,197);
@@ -79,14 +80,16 @@ public final class CameraTranslateActivity extends ComponentActivity {
     private PreviewView preview;
     private Overlay overlay;
     private ImageView still;
-    private TextView status,freezeButton;
+    private TextView status,freezeButton,liveButton;
     private LinearLayout listPanel,listBody;
     private ExecutorService analysisThread;
     private TextRecognizer recognizer;
     private Translator translator;
     private volatile boolean busy,frozen;
     private long lastFrame;
-    private boolean modelReady,modelFailed;
+    private boolean modelReady,modelFailed,liveMode;
+    /** Bumped on every capture and on "다시 찍기", so a late result from an old capture is ignored. */
+    private int captureId;
     private final Map<String,String> translations=new LinkedHashMap<String,String>(64,0.75f,true){
         @Override protected boolean removeEldestEntry(Map.Entry<String,String> e){return size()>300;}
     };
@@ -113,6 +116,8 @@ public final class CameraTranslateActivity extends ComponentActivity {
         super.onCreate(state);
         FrameLayout root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);
         preview=new PreviewView(this);preview.setScaleType(PreviewView.ScaleType.FILL_CENTER);
+        // TextureView mode: getBitmap() of exactly what is on screen, used for "찍어서 번역".
+        preview.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
         root.addView(preview,new FrameLayout.LayoutParams(-1,-1));
         still=new ImageView(this);still.setScaleType(ImageView.ScaleType.FIT_XY);still.setVisibility(View.GONE);
         root.addView(still,new FrameLayout.LayoutParams(-1,-1));
@@ -133,8 +138,11 @@ public final class CameraTranslateActivity extends ComponentActivity {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);bottom.addView(listPanel,lp);
         LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
         TextView close=button("닫기",false,this::finish);
-        freezeButton=button("멈추고 보기",true,this::toggleFreeze);
+        liveMode=getSharedPreferences("learn",MODE_PRIVATE).getBoolean("camera_live",false);
+        liveButton=button("",false,this::toggleLive);paintLive();
+        freezeButton=button("찍어서 번역",true,this::toggleFreeze);
         LinearLayout.LayoutParams a=new LinearLayout.LayoutParams(0,dp(52),1);a.rightMargin=dp(8);row.addView(close,a);
+        LinearLayout.LayoutParams b2=new LinearLayout.LayoutParams(0,dp(52),1);b2.rightMargin=dp(8);row.addView(liveButton,b2);
         row.addView(freezeButton,new LinearLayout.LayoutParams(0,dp(52),2));
         bottom.addView(row);
         FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);bp.leftMargin=dp(16);bp.rightMargin=dp(16);bp.bottomMargin=dp(16);
@@ -152,7 +160,7 @@ public final class CameraTranslateActivity extends ComponentActivity {
         analysisThread=Executors.newSingleThreadExecutor();
         setStatus("번역 준비 중… (처음 한 번 약 30MB를 받아요)");
         translator.downloadModelIfNeeded(new DownloadConditions.Builder().build())
-            .addOnSuccessListener(v->{modelReady=true;setStatus("일본어 글자를 비춰 보세요");overlay.invalidate();})
+            .addOnSuccessListener(v->{modelReady=true;if(!frozen)setStatus(idleHint());for(Line l:lines)translate(l.ja);overlay.invalidate();})
             .addOnFailureListener(e->{modelFailed=true;setStatus("번역 자료를 받지 못했어요. 인터넷에 연결한 뒤 다시 열어 주세요. (글자 인식만 됩니다)");});
 
         if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)startCamera();
@@ -167,6 +175,12 @@ public final class CameraTranslateActivity extends ComponentActivity {
     }
 
     private void setStatus(String text){status.setText(text);}
+    private String idleHint(){return liveMode?"실시간 번역 중 · 고정하려면 '찍어서 번역'":"글자를 화면에 맞추고 '찍어서 번역'을 누르세요";}
+    private void paintLive(){liveButton.setText(liveMode?"실시간 켬":"실시간 끔");}
+    private void toggleLive(){
+        liveMode=!liveMode;getSharedPreferences("learn",MODE_PRIVATE).edit().putBoolean("camera_live",liveMode).apply();paintLive();
+        if(!frozen){lines=new ArrayList<>();overlay.invalidate();setStatus(idleHint());}
+    }
 
     private void startCamera(){
         ListenableFuture<ProcessCameraProvider> future=ProcessCameraProvider.getInstance(this);
@@ -192,12 +206,12 @@ public final class CameraTranslateActivity extends ComponentActivity {
     private void analyze(ImageProxy proxy){
         long now=SystemClock.uptimeMillis();
         Image media=proxy.getImage();
-        if(frozen||busy||media==null||now-lastFrame<FRAME_GAP_MS){proxy.close();return;}
+        if(!liveMode||frozen||busy||media==null||now-lastFrame<FRAME_GAP_MS){proxy.close();return;}
         busy=true;lastFrame=now;
         int rotation=proxy.getImageInfo().getRotationDegrees();
         final int w=rotation%180==0?proxy.getWidth():proxy.getHeight(),h=rotation%180==0?proxy.getHeight():proxy.getWidth();
         recognizer.process(InputImage.fromMediaImage(media,rotation))
-            .addOnSuccessListener(text->{if(!frozen)onText(text,w,h);})
+            .addOnSuccessListener(text->{if(liveMode&&!frozen)onText(text,w,h);})
             .addOnCompleteListener(task->{proxy.close();busy=false;});
     }
 
@@ -211,7 +225,7 @@ public final class CameraTranslateActivity extends ComponentActivity {
             translate(ja);
         }
         lines=found;imageWidth=w;imageHeight=h;
-        if(modelReady||modelFailed)setStatus(found.isEmpty()?"일본어 글자를 비춰 보세요":"글자를 누르려면 '멈추고 보기'");
+        if(!frozen&&(modelReady||modelFailed))setStatus(found.isEmpty()?idleHint():"고정해서 보려면 '찍어서 번역'");
         overlay.invalidate();
     }
 
@@ -225,16 +239,26 @@ public final class CameraTranslateActivity extends ComponentActivity {
 
     private void toggleFreeze(){
         if(!frozen){
+            // Take exactly what is on screen now, read it once, and hold it still.
             Bitmap frame=preview.getBitmap();
-            frozen=true;
-            if(frame!=null){still.setImageBitmap(frame);still.setVisibility(View.VISIBLE);}
-            freezeButton.setText("다시 비추기");
-            fillList();listPanel.setVisibility(View.VISIBLE);
-            setStatus(lines.isEmpty()?"찾은 일본어가 없어요. '다시 비추기'를 눌러 주세요.":"글자나 문장을 누르면 저장할 수 있어요");
+            if(frame==null){setStatus("화면을 가져오지 못했어요. 잠시 뒤 다시 눌러 주세요.");return;}
+            frozen=true;final int id=++captureId;
+            still.setImageBitmap(frame);still.setVisibility(View.VISIBLE);
+            lines=new ArrayList<>();imageWidth=frame.getWidth();imageHeight=frame.getHeight();overlay.invalidate();
+            freezeButton.setText("다시 찍기");listBody.removeAllViews();listPanel.setVisibility(View.VISIBLE);
+            setStatus("글자를 읽는 중…");
+            recognizer.process(InputImage.fromBitmap(frame,0))
+                .addOnSuccessListener(text->{
+                    if(id!=captureId||!frozen)return;
+                    onText(text,frame.getWidth(),frame.getHeight());fillList();
+                    setStatus(lines.isEmpty()?"일본어를 찾지 못했어요. 글자를 더 크게 비추고 '다시 찍기'를 눌러 주세요."
+                        :modelReady?"글자나 문장을 누르면 저장·복사할 수 있어요":modelFailed?"번역 자료가 없어 일본어만 보여요":"번역 준비 중…");
+                })
+                .addOnFailureListener(e->{if(id==captureId)setStatus("글자를 읽지 못했어요. '다시 찍기'를 눌러 주세요.");});
         }else{
-            frozen=false;still.setVisibility(View.GONE);still.setImageBitmap(null);
-            freezeButton.setText("멈추고 보기");listPanel.setVisibility(View.GONE);
-            setStatus("일본어 글자를 비춰 보세요");
+            frozen=false;captureId++;still.setVisibility(View.GONE);still.setImageBitmap(null);
+            lines=new ArrayList<>();freezeButton.setText("찍어서 번역");listPanel.setVisibility(View.GONE);
+            setStatus(idleHint());
         }
         overlay.invalidate();
     }
