@@ -254,23 +254,31 @@ public final class HomeActivity extends Activity {
             .setNegativeButton("닫기",null).show();
     }
     /**
-     * Camera translation is handed to Google Translate (live overlay, works offline with the Japanese pack)
-     * rather than built here: better recognition and translation than this app could offer. Falls back to
-     * Google Lens, then to the store page.
+     * Camera translation is handed to apps that do it well instead of being built here. A chooser always
+     * appears, so the button never silently does nothing: Google Translate (live overlay, offline with the
+     * Japanese pack) when installed, the phone's own camera (Galaxy: text recognition "T" → translate), or
+     * the store page to install Google Translate. Each start is guarded and reports failure.
      */
     private static final String TRANSLATE_APP="com.google.android.apps.translate";
     private void openCameraTranslate(){
         if(speech!=null)speech.stop();
-        Intent translate=getPackageManager().getLaunchIntentForPackage(TRANSLATE_APP);
-        if(translate!=null){
-            android.widget.Toast.makeText(this,"Google 번역에서 '카메라'를 누르고 일본어 → 한국어로 맞춰 주세요",android.widget.Toast.LENGTH_LONG).show();
-            startActivity(translate);return;
-        }
-        try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("googleapp://lens")));return;}catch(android.content.ActivityNotFoundException ignored){}
-        android.widget.Toast.makeText(this,"Google 번역 앱을 설치하면 카메라 번역을 쓸 수 있어요",android.widget.Toast.LENGTH_LONG).show();
-        try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("market://details?id="+TRANSLATE_APP)));}
-        catch(android.content.ActivityNotFoundException e){startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://play.google.com/store/apps/details?id="+TRANSLATE_APP)));}
+        final Intent translate=getPackageManager().getLaunchIntentForPackage(TRANSLATE_APP);
+        final List<String> labels=new ArrayList<>();final List<Runnable> actions=new ArrayList<>();
+        if(translate!=null){labels.add("Google 번역 카메라 (화면 위에 바로 번역)");actions.add(()->{toast("아래쪽 '카메라'를 누르고 일본어 → 한국어로 맞춰 주세요");launch(translate);});}
+        labels.add("휴대폰 카메라 (글자 인식 → 번역)");
+        actions.add(()->{toast("글자를 비춘 뒤 나타나는 글자 인식(T) 버튼 → 번역을 누르세요");launch(new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA));});
+        if(translate==null){labels.add("Google 번역 설치하기 (권장)");actions.add(()->{
+            if(!launch(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("market://details?id="+TRANSLATE_APP))))
+                launch(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://play.google.com/store/apps/details?id="+TRANSLATE_APP)));});}
+        new android.app.AlertDialog.Builder(this).setTitle("카메라 번역")
+            .setItems(labels.toArray(new String[0]),(d,which)->actions.get(which).run())
+            .setNegativeButton("닫기",null).show();
     }
+    private boolean launch(Intent intent){
+        try{startActivity(intent);return true;}
+        catch(RuntimeException e){toast("열 수 있는 앱을 찾지 못했어요");return false;}
+    }
+    private void toast(String message){android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();}
     private void copy(String label,String text){
         ((ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(label,text));
         android.widget.Toast.makeText(this,"복사했어요",android.widget.Toast.LENGTH_SHORT).show();
@@ -296,7 +304,7 @@ public final class HomeActivity extends Activity {
     }
     private int countDone(){int n=0;for(int i=0;i<lessonTotal();i++)if(progress.isDone(lessonKey(i)))n++;return n;}
     private void showInfo(){
-        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.4.1\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
+        new android.app.AlertDialog.Builder(this).setTitle("앱 정보").setMessage("버전 0.4.2\n음성: VOICEVOX:玄野武宏 (사전 생성 음성)\n자세한 크레딧은 여행 문장의 앱 정보에서 볼 수 있어요.").setPositiveButton("확인",null).show();
     }
 
     // ---- lesson: look at each sound, then a short quiz ----
