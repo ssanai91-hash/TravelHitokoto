@@ -70,6 +70,28 @@ final class Polisher {
         }finally{c.disconnect();}
     }
 
+    /** Smallest possible request to check the key, credit and model. Returns a message for the learner. */
+    static String check(String apiKey){
+        try{
+            JSONObject body=new JSONObject();
+            body.put("model",MODEL);body.put("max_tokens",16);
+            body.put("messages",new JSONArray().put(new JSONObject().put("role","user").put("content","「駅」를 한국어 한 단어로만 번역해.")));
+            HttpURLConnection c=(HttpURLConnection)new URL(ENDPOINT).openConnection();
+            try{
+                c.setConnectTimeout(10000);c.setReadTimeout(20000);c.setDoOutput(true);c.setRequestMethod("POST");
+                c.setRequestProperty("x-api-key",apiKey);c.setRequestProperty("anthropic-version","2023-06-01");c.setRequestProperty("content-type","application/json");
+                try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+                int code=c.getResponseCode();
+                String text=read(code>=400?c.getErrorStream():c.getInputStream());
+                if(code>=400)return "실패 (HTTP "+code+")\n"+explain(code,text);
+                JSONArray content=new JSONObject(text).getJSONArray("content");
+                String answer=content.length()>0?content.getJSONObject(0).optString("text"):"";
+                return "연결 성공 ("+MODEL+")\n駅 → "+answer.trim()+"\n\n이제 찍으면 Claude가 번역을 다듬어요.";
+            }finally{c.disconnect();}
+        }catch(java.net.UnknownHostException e){return "실패: 인터넷에 연결되지 않았어요";}
+        catch(Exception e){return "실패: "+e.getClass().getSimpleName()+(e.getMessage()==null?"":" "+e.getMessage());}
+    }
+
     /** Turns an API error into what to do about it, keeping the server's own reason. */
     static String explain(int code,String body){
         String type="",message="";

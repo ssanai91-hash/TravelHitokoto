@@ -309,26 +309,57 @@ public final class CameraTranslateActivity extends ComponentActivity {
         modeChip.setTextColor(claude?Color.WHITE:GREEN);modeChip.setBackground(shape(claude?GREEN:BG,16,claude?0:LINE));
         if(claudeButton!=null)claudeButton.setText(claude?"Claude 앱에서 더 묻기":"Claude로 다듬기");
     }
+    private static String cleanKey(String raw){return raw==null?"":raw.replaceAll("\\s+","");}
+    private void saveKey(String key){
+        getSharedPreferences("learn",MODE_PRIVATE).edit().putString(Polisher.KEY_PREF,key).apply();paintMode();
+    }
+    private String keyWarning(String key){
+        if(key.isEmpty())return "키가 비어 있어요.";
+        if(key.startsWith("sk-ant-admin"))return "관리자 키(sk-ant-admin)는 번역에 쓸 수 없어요. API Keys에서 일반 키를 만들어 주세요.";
+        if(!key.startsWith("sk-ant-api"))return "보통 API 키는 sk-ant-api로 시작해요. 끝까지 복사됐는지 확인해 주세요.";
+        return null;
+    }
     private void showKeyDialog(){
-        final EditText input=new EditText(this);input.setSingleLine(true);input.setHint("sk-ant-…");
+        final EditText input=new EditText(this);input.setSingleLine(true);input.setHint("sk-ant-api…");
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         input.setText(apiKey());
-        LinearLayout box=new LinearLayout(this);box.setPadding(dp(20),dp(4),dp(20),0);box.addView(input,new LinearLayout.LayoutParams(-1,-2));
-        new AlertDialog.Builder(this).setTitle("Claude로 번역 다듬기")
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(20),dp(4),dp(20),0);
+        box.addView(input,new LinearLayout.LayoutParams(-1,-2));
+        TextView create=new TextView(this);create.setText("키 만들기 (console.anthropic.com → API Keys) ›");create.setTextColor(GREEN);create.setTextSize(14);create.setPadding(0,dp(10),0,dp(4));
+        create.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://console.anthropic.com/settings/keys")));}catch(RuntimeException e){Toast.makeText(this,"브라우저를 열지 못했어요",Toast.LENGTH_SHORT).show();}});
+        box.addView(create);
+        final AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Claude로 번역 다듬기")
             .setMessage("Anthropic API 키를 넣으면, 찍을 때마다 인식한 일본어 글자(사진은 보내지 않음)를 Claude("+Polisher.MODEL+")에 보내 자연스러운 한국어로 다듬어 보여 줘요. "
-                +"사용량만큼 요금이 나와요. 키는 이 폰에만 저장돼요.\n\n키가 없으면 기본 번역을 보여 주고, 'Claude로 다듬기'로 Claude 앱에 넘길 수 있어요.")
+                +"사용량만큼 요금이 나와요. 키는 이 폰에만 저장돼요.\n\n'연결 시험'은 키를 저장하고 아주 짧은 요청을 보내 결과를 그대로 보여 줘요.")
             .setView(box)
-            .setPositiveButton("저장",(d,w)->{
-                // Pasted keys often carry line breaks or spaces from the browser; an API key never contains whitespace.
-                String key=input.getText().toString().replaceAll("\\s+","");
-                getSharedPreferences("learn",MODE_PRIVATE).edit().putString(Polisher.KEY_PREF,key).apply();paintMode();
-                if(key.startsWith("sk-ant-admin"))Toast.makeText(this,"관리자 키(sk-ant-admin)는 번역에 쓸 수 없어요. API Keys에서 일반 키를 만들어 주세요.",Toast.LENGTH_LONG).show();
-                else if(!key.isEmpty()&&!key.startsWith("sk-ant-api"))Toast.makeText(this,"보통 API 키는 sk-ant-api로 시작해요. 끝까지 복사됐는지 확인해 주세요.",Toast.LENGTH_LONG).show();
-                else if(!key.isEmpty())Toast.makeText(this,"저장했어요. 다음에 찍을 때부터 다듬어요.",Toast.LENGTH_SHORT).show();
-            })
-            .setNeutralButton("키 만들기",(d,w)->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://console.anthropic.com/settings/keys")));}catch(RuntimeException e){Toast.makeText(this,"브라우저를 열지 못했어요",Toast.LENGTH_SHORT).show();}})
+            .setPositiveButton("저장",null).setNeutralButton("연결 시험",null)
             .setNegativeButton("키 지우기",(d,w)->{getSharedPreferences("learn",MODE_PRIVATE).edit().remove(Polisher.KEY_PREF).apply();paintMode();})
-            .show();
+            .create();
+        dialog.setOnShowListener(d->{
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                String key=cleanKey(input.getText().toString());saveKey(key);
+                String warn=keyWarning(key);
+                Toast.makeText(this,warn!=null?warn:"저장했어요. 다음에 찍을 때부터 다듬어요.",Toast.LENGTH_LONG).show();
+                dialog.dismiss();
+            });
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+                final String key=cleanKey(input.getText().toString());saveKey(key);
+                String warn=keyWarning(key);
+                if(key.isEmpty()){Toast.makeText(this,"키를 먼저 붙여 넣어 주세요.",Toast.LENGTH_SHORT).show();return;}
+                final AlertDialog wait=new AlertDialog.Builder(this).setMessage("Anthropic 서버에 연결해 보는 중…").setCancelable(false).show();
+                final String prefix=warn==null?"":"주의: "+warn+"\n\n";
+                network.execute(()->{
+                    final String result=Polisher.check(key);
+                    runOnUiThread(()->{
+                        wait.dismiss();
+                        if(isFinishing())return;
+                        new AlertDialog.Builder(this).setTitle("연결 시험 결과").setMessage(prefix+result+"\n\n키 앞부분: "+key.substring(0,Math.min(12,key.length()))+"… (길이 "+key.length()+"자)")
+                            .setPositiveButton("확인",null).show();
+                    });
+                });
+            });
+        });
+        dialog.show();
     }
     /** Option 2: smooth the whole capture in one Claude API call; on failure keep the on-device translation. */
     private void polish(final int id){
