@@ -302,6 +302,7 @@ public final class CameraTranslateActivity extends ComponentActivity {
 
     /** ①…⑳, then (21)… — the same mark on the picture and in the list. */
     static String mark(int i){return i<20?String.valueOf((char)(0x2460+i)):"("+(i+1)+")";}
+    private String workspace(){return getSharedPreferences("learn",MODE_PRIVATE).getString(Polisher.WORKSPACE_PREF,"").trim();}
     private String apiKey(){return getSharedPreferences("learn",MODE_PRIVATE).getString(Polisher.KEY_PREF,"").trim();}
     private void paintMode(){
         boolean claude=!apiKey().isEmpty();
@@ -310,13 +311,13 @@ public final class CameraTranslateActivity extends ComponentActivity {
         if(claudeButton!=null)claudeButton.setText(claude?"Claude 앱에서 더 묻기":"Claude로 다듬기");
     }
     private static String cleanKey(String raw){return raw==null?"":raw.replaceAll("\\s+","");}
-    private void saveKey(String key){
-        getSharedPreferences("learn",MODE_PRIVATE).edit().putString(Polisher.KEY_PREF,key).apply();paintMode();
+    private void saveKey(String key,String ws){
+        getSharedPreferences("learn",MODE_PRIVATE).edit().putString(Polisher.KEY_PREF,key).putString(Polisher.WORKSPACE_PREF,ws).apply();paintMode();
     }
     private String keyWarning(String key){
         if(key.isEmpty())return "키가 비어 있어요.";
         if(key.startsWith("sk-ant-admin"))return "관리자 키(sk-ant-admin)는 번역에 쓸 수 없어요. API Keys에서 일반 키를 만들어 주세요.";
-        if(!key.startsWith("sk-ant-api"))return "보통 API 키는 sk-ant-api로 시작해요. 끝까지 복사됐는지 확인해 주세요.";
+        if(!key.startsWith("sk-ant-api")&&!key.startsWith("sk-ant-usr"))return "API 키는 보통 sk-ant-api(또는 sk-ant-usr)로 시작해요. 끝까지 복사됐는지 확인해 주세요.";
         return null;
     }
     private void showKeyDialog(){
@@ -325,6 +326,8 @@ public final class CameraTranslateActivity extends ComponentActivity {
         input.setText(apiKey());
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(20),dp(4),dp(20),0);
         box.addView(input,new LinearLayout.LayoutParams(-1,-2));
+        final EditText wsInput=new EditText(this);wsInput.setSingleLine(true);wsInput.setHint("워크스페이스 ID (sk-ant-usr 키일 때만, wrkspc_…)");wsInput.setText(workspace());wsInput.setTextSize(14);
+        box.addView(wsInput,new LinearLayout.LayoutParams(-1,-2));
         TextView create=new TextView(this);create.setText("키 만들기 (console.anthropic.com → API Keys) ›");create.setTextColor(GREEN);create.setTextSize(14);create.setPadding(0,dp(10),0,dp(4));
         create.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://console.anthropic.com/settings/keys")));}catch(RuntimeException e){Toast.makeText(this,"브라우저를 열지 못했어요",Toast.LENGTH_SHORT).show();}});
         box.addView(create);
@@ -333,23 +336,23 @@ public final class CameraTranslateActivity extends ComponentActivity {
                 +"사용량만큼 요금이 나와요. 키는 이 폰에만 저장돼요.\n\n'연결 시험'은 키를 저장하고 아주 짧은 요청을 보내 결과를 그대로 보여 줘요.")
             .setView(box)
             .setPositiveButton("저장",null).setNeutralButton("연결 시험",null)
-            .setNegativeButton("키 지우기",(d,w)->{getSharedPreferences("learn",MODE_PRIVATE).edit().remove(Polisher.KEY_PREF).apply();paintMode();})
+            .setNegativeButton("키 지우기",(d,w)->{getSharedPreferences("learn",MODE_PRIVATE).edit().remove(Polisher.KEY_PREF).remove(Polisher.WORKSPACE_PREF).apply();paintMode();})
             .create();
         dialog.setOnShowListener(d->{
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-                String key=cleanKey(input.getText().toString());saveKey(key);
+                String key=cleanKey(input.getText().toString());saveKey(key,cleanKey(wsInput.getText().toString()));
                 String warn=keyWarning(key);
                 Toast.makeText(this,warn!=null?warn:"저장했어요. 다음에 찍을 때부터 다듬어요.",Toast.LENGTH_LONG).show();
                 dialog.dismiss();
             });
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
-                final String key=cleanKey(input.getText().toString());saveKey(key);
+                final String key=cleanKey(input.getText().toString());saveKey(key,cleanKey(wsInput.getText().toString()));
                 String warn=keyWarning(key);
                 if(key.isEmpty()){Toast.makeText(this,"키를 먼저 붙여 넣어 주세요.",Toast.LENGTH_SHORT).show();return;}
                 final AlertDialog wait=new AlertDialog.Builder(this).setMessage("Anthropic 서버에 연결해 보는 중…").setCancelable(false).show();
                 final String prefix=warn==null?"":"주의: "+warn+"\n\n";
                 network.execute(()->{
-                    final String result=Polisher.check(key);
+                    final String result=Polisher.check(key,ws);
                     runOnUiThread(()->{
                         wait.dismiss();
                         if(isFinishing())return;
@@ -368,7 +371,7 @@ public final class CameraTranslateActivity extends ComponentActivity {
         setStatus("Claude가 번역을 다듬는 중…");
         network.execute(()->{
             String error=null;Polisher.Result result=null;
-            try{result=Polisher.polish(key,ja);}catch(Exception e){error=e.getMessage();}
+            try{result=Polisher.polish(key,workspace(),ja);}catch(Exception e){error=e.getMessage();}
             final Polisher.Result r=result;final String err=error;
             runOnUiThread(()->{
                 if(id!=captureId||!frozen)return;

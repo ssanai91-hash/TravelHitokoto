@@ -18,7 +18,7 @@ import org.json.JSONObject;
  * the picture. Blocking: call off the main thread.
  */
 final class Polisher {
-    static final String KEY_PREF="anthropic_key";
+    static final String KEY_PREF="anthropic_key",WORKSPACE_PREF="anthropic_workspace";
     static final String MODEL="claude-haiku-5-5";
     private static final String ENDPOINT="https://api.anthropic.com/v1/messages";
     private static final int MAX_LINES=40,MAX_CHARS=300;
@@ -34,7 +34,7 @@ final class Polisher {
         +"글자 인식 오류로 보이는 글자는 문맥으로 바로잡되, 없는 내용을 지어내지 않는다.";
 
     /** Returns natural Korean per line (same order and count) and a short note; throws with a readable message on failure. */
-    static Result polish(String apiKey,List<String> japanese) throws Exception {
+    static Result polish(String apiKey,String workspace,List<String> japanese) throws Exception {
         List<String> input=new ArrayList<>();
         for(String s:japanese){if(input.size()==MAX_LINES)break;input.add(s.length()>MAX_CHARS?s.substring(0,MAX_CHARS):s);}
         String user="다음은 카메라로 찍은 화면에서 인식한 일본어 글자 덩어리 목록(JSON 배열)이다.\n"
@@ -49,6 +49,8 @@ final class Polisher {
         try{
             c.setConnectTimeout(10000);c.setReadTimeout(30000);c.setDoOutput(true);c.setRequestMethod("POST");
             c.setRequestProperty("x-api-key",apiKey);
+            // Keys not scoped to one workspace (sk-ant-usr…) must name the workspace on every request.
+            if(workspace!=null&&!workspace.isEmpty())c.setRequestProperty("anthropic-workspace-id",workspace);
             c.setRequestProperty("anthropic-version","2023-06-01");
             c.setRequestProperty("content-type","application/json");
             try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
@@ -71,7 +73,7 @@ final class Polisher {
     }
 
     /** Smallest possible request to check the key, credit and model. Returns a message for the learner. */
-    static String check(String apiKey){
+    static String check(String apiKey,String workspace){
         try{
             JSONObject body=new JSONObject();
             body.put("model",MODEL);body.put("max_tokens",16);
@@ -79,7 +81,9 @@ final class Polisher {
             HttpURLConnection c=(HttpURLConnection)new URL(ENDPOINT).openConnection();
             try{
                 c.setConnectTimeout(10000);c.setReadTimeout(20000);c.setDoOutput(true);c.setRequestMethod("POST");
-                c.setRequestProperty("x-api-key",apiKey);c.setRequestProperty("anthropic-version","2023-06-01");c.setRequestProperty("content-type","application/json");
+                c.setRequestProperty("x-api-key",apiKey);
+            // Keys not scoped to one workspace (sk-ant-usr…) must name the workspace on every request.
+            if(workspace!=null&&!workspace.isEmpty())c.setRequestProperty("anthropic-workspace-id",workspace);c.setRequestProperty("anthropic-version","2023-06-01");c.setRequestProperty("content-type","application/json");
                 try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
                 int code=c.getResponseCode();
                 String text=read(code>=400?c.getErrorStream():c.getInputStream());
@@ -98,6 +102,8 @@ final class Polisher {
         try{JSONObject e=new JSONObject(body).getJSONObject("error");type=e.optString("type");message=e.optString("message");}catch(Exception ignored){}
         String lower=message.toLowerCase(java.util.Locale.ROOT);
         if(lower.contains("credit balance"))return "크레딧이 부족해요. 콘솔 Billing에서 충전해 주세요";
+        if(lower.contains("anthropic-workspace-id"))return "이 키는 워크스페이스 ID가 필요해요. 콘솔 Settings → Workspaces에서 wrkspc_로 시작하는 ID를 복사해 '워크스페이스 ID' 칸에 넣거나, 워크스페이스 안에서 만든 키(sk-ant-api…)를 쓰세요";
+        if(lower.contains("workspace"))return "워크스페이스 설정을 확인해 주세요: "+message;
         if(code==401)return "API 키가 맞지 않아요. API Keys에서 새 키를 만들어 처음부터 끝까지 복사해 넣어 주세요";
         if(code==403)return "이 키로는 쓸 수 없어요(권한 없음): "+message;
         if(code==404)return "모델을 찾지 못했어요("+MODEL+"): "+message;
