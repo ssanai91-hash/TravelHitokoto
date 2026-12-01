@@ -20,6 +20,7 @@
   - `:cameratranslate`(라이브러리): CameraTranslateActivity, SavedSentences, CameraX·ML Kit 의존성(api), CAMERA·INTERNET 권한.
   - `:app`(여행 한마디): `:cameratranslate`를 쓴다. 더보기 "카메라 번역"은 그대로.
   - `:cameraapp`(카메라 번역, applicationId kr.travel.hitokoto.camera, versionCode 1, versionName은 앱과 같게): 실행하면 바로 카메라. 첫 버튼은 "닫기" 대신 "저장 목록". 같은 서명 키, 다른 패키지라 여행 한마디와 나란히 설치된다. 저장한 문장은 앱마다 따로 저장된다.
+- 카메라 앱은 arm64-v8a만 넣고 네이티브 라이브러리를 압축한다(처음 빌드 105MB → 크기 축소, versionCode 2). 32비트 전용 폰에는 설치되지 않는다.
 - android-apk.yml이 두 APK를 빌드하고 둘 다 서명 키를 확인한 뒤 latest-apk 릴리스에 `TravelHitokoto-<버전>.apk`, `TravelHitokoto-Camera-<버전>.apk`를 올린다.
 - 순수 Java 테스트(run_tests.sh)는 cameratranslate의 SavedSentences도 함께 컴파일한다.
 
