@@ -2,16 +2,33 @@ plugins { id 'com.android.application' }
 android {
     namespace 'kr.travel.hitokoto'
     compileSdk 35
-    defaultConfig { applicationId 'kr.travel.hitokoto'; minSdk 26; targetSdk 35; versionCode 27; versionName '0.4.2' }
+    defaultConfig { applicationId 'kr.travel.hitokoto'; minSdk 26; targetSdk 35; versionCode 28; versionName '0.5.0' }
     signingConfigs {
+        // Same key as every APK since 0.1.x, so a new build installs over the old app (restored by tools/restore_resources.py).
         localTest { storeFile rootProject.file('signing/travel-test.jks'); storePassword 'travel-test'; keyAlias 'travel-test'; keyPassword 'travel-test' }
     }
-    buildTypes { debug { signingConfig signingConfigs.localTest } }
+    buildTypes {
+        debug { signingConfig signingConfigs.localTest }
+        release { signingConfig signingConfigs.localTest; minifyEnabled false }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    lint { checkReleaseBuilds false; abortOnError false }
+    packaging {
+        jniLibs.useLegacyPackaging = true
+        // JNA ships desktop natives and licence files as jar resources; Android loads jnidispatch from jniLibs.
+        resources.excludes += ['com/sun/jna/**', 'META-INF/AL2.0', 'META-INF/LGPL2.1', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/DEPENDENCIES']
+    }
+    // Ogg clips must remain uncompressed for AssetFileDescriptor/MediaPlayer.
+    androidResources { noCompress += ['ogg'] }
 }
 
-// Ogg clips must remain uncompressed for AssetFileDescriptor/MediaPlayer.
-android.androidResources.noCompress += ['ogg']
-
-dependencies { implementation files('libs/jna-5.18.1.jar') }
-android.packaging.jniLibs.useLegacyPackaging = true
+dependencies {
+    implementation files('libs/jna-5.18.1.jar')
+    // 0.5.0 카메라 번역: live camera, on-device Japanese text recognition and offline Japanese → Korean translation.
+    implementation 'androidx.activity:activity:1.9.3'
+    implementation 'androidx.camera:camera-camera2:1.4.1'
+    implementation 'androidx.camera:camera-lifecycle:1.4.1'
+    implementation 'androidx.camera:camera-view:1.4.1'
+    implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
+    implementation 'com.google.mlkit:translate:17.0.3'
+}

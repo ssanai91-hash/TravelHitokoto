@@ -1,9 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="kr.travel.hitokoto" android:versionCode="27" android:versionName="0.4.2">
+<!-- Package, SDK levels and version live in app/build.gradle (Gradle build since 0.5.0). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Lv 1 따라 말하기: one take kept in the app cache, deleted on leaving the screen, never uploaded. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
+    <!-- 0.5.0 카메라 번역 (앱 안): frames are read on the phone by ML Kit and never saved or uploaded. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Android 11+: lets "카메라 번역" find Google Translate to open it. -->
     <queries>
         <package android:name="com.google.android.apps.translate" />
@@ -13,5 +16,6 @@
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
         <activity android:name=".MainActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".CameraTranslateActivity" android:exported="false" android:screenOrientation="portrait" />
     </application>
 </manifest>
