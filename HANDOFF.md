@@ -2,7 +2,7 @@
 
 ## 현재 버전·사용자 결정
 
-- 0.5.1 / versionCode 29 / 패키지 kr.travel.hitokoto. 이전 앱과 같은 서명 키로 업데이트한다.
+- 0.5.2 / versionCode 30 / 패키지 kr.travel.hitokoto. 이전 앱과 같은 서명 키로 업데이트한다.
 - 최종 음성 요청: **음성 변환·톤·화자 선택 설정을 전부 없애고 남성 목소리 하나만 사용한다.**
 - 최신 화면 결정: 그림 카드 제거, 주문·질문은 세로 스크롤 없이 한 화면, 목록과 음식·질문 분야 선택창은 좌우 스와이프로 이동한다. 베이지·그린과 수량 캡슐·문장 패널은 유지한다.
 - 실제 기기·청취·동작·화면 검증은 사용자가 담당한다. 이 버전은 APK 빌드·서명까지만 수행한다. 에뮬레이터와 자동시험은 실행하지 않는다.
@@ -13,6 +13,15 @@
 - APK·소스·지침은 **실제 파일을 바로 내려받는 sandbox: 링크**로 전달한다. 공간/문서 보기 링크를 다운로드 링크로 대신하지 않는다.
 - 실제 작업 공간 파일이 존재하는 경로만 링크한다. 파일이 사라졌다면 저장된 최신 파일을 먼저 가져온다.
 - 다운로드 방식만 바꿀 때는 버전을 올리거나 다시 빌드하지 않는다.
+
+## 0.5.2 카메라 번역 단독 앱
+
+- 사용자 요청: 카메라 번역만 바로 실행되는 별도 설치 파일. Gradle 모듈을 셋으로 나눴다.
+  - `:cameratranslate`(라이브러리): CameraTranslateActivity, SavedSentences, CameraX·ML Kit 의존성(api), CAMERA·INTERNET 권한.
+  - `:app`(여행 한마디): `:cameratranslate`를 쓴다. 더보기 "카메라 번역"은 그대로.
+  - `:cameraapp`(카메라 번역, applicationId kr.travel.hitokoto.camera, versionCode 1, versionName은 앱과 같게): 실행하면 바로 카메라. 첫 버튼은 "닫기" 대신 "저장 목록". 같은 서명 키, 다른 패키지라 여행 한마디와 나란히 설치된다. 저장한 문장은 앱마다 따로 저장된다.
+- android-apk.yml이 두 APK를 빌드하고 둘 다 서명 키를 확인한 뒤 latest-apk 릴리스에 `TravelHitokoto-<버전>.apk`, `TravelHitokoto-Camera-<버전>.apk`를 올린다.
+- 순수 Java 테스트(run_tests.sh)는 cameratranslate의 SavedSentences도 함께 컴파일한다.
 
 ## 0.5.1 카메라 번역: 찍어서 고정
 

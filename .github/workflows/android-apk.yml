@@ -50,8 +50,8 @@ jobs:
           python3 import_osaka_content.py
           python3 tools/check_voice_assets.py
 
-      - name: Build signed release APK
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
+      - name: Build signed release APKs (main app and stand-alone camera app)
+        run: gradle :app:assembleRelease :cameraapp:assembleRelease --no-daemon --stacktrace
 
       - name: Verify signature matches the existing key
         run: |
@@ -66,7 +66,12 @@ jobs:
           actual=$(grep 'certificate SHA-256 digest' build/deliverables/signature.txt | head -1 | awk '{print $NF}')
           echo "expected=$expected actual=$actual"
           test -n "$expected" && test "$expected" = "$actual"
-          (cd build/deliverables && sha256sum "TravelHitokoto-$version.apk" > SHA256SUMS.txt)
+          camera=build/deliverables/TravelHitokoto-Camera-$version.apk
+          cp cameraapp/build/outputs/apk/release/cameraapp-release.apk "$camera"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$camera" > build/deliverables/signature-camera.txt
+          camera_actual=$(grep 'certificate SHA-256 digest' build/deliverables/signature-camera.txt | head -1 | awk '{print $NF}')
+          test "$expected" = "$camera_actual"
+          (cd build/deliverables && sha256sum "TravelHitokoto-$version.apk" "TravelHitokoto-Camera-$version.apk" > SHA256SUMS.txt)
           printf 'version=%s\nversionCode=%s\ncommit=%s\nsize=%s bytes\n' "$version" "$code" "$GITHUB_SHA" "$(stat -c %s "$apk")" > build/deliverables/build-info.txt
           cat build/deliverables/build-info.txt build/deliverables/SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
           echo "VERSION=$version" >> "$GITHUB_ENV"
@@ -81,6 +86,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest-apk --yes --cleanup-tag || true
-          gh release create latest-apk build/deliverables/TravelHitokoto-$VERSION.apk build/deliverables/SHA256SUMS.txt \
+          gh release create latest-apk build/deliverables/TravelHitokoto-$VERSION.apk build/deliverables/TravelHitokoto-Camera-$VERSION.apk build/deliverables/SHA256SUMS.txt \
             --prerelease --target "$GITHUB_SHA" --title "최신 APK $VERSION" \
-            --notes "main ${GITHUB_SHA::7} 빌드. 폰에서 TravelHitokoto-$VERSION.apk를 받아 설치하면 기존 앱 위에 업데이트됩니다(같은 서명 키)."
+            --notes "main ${GITHUB_SHA::7} 빌드. TravelHitokoto-$VERSION.apk는 여행 한마디(기존 앱 위에 업데이트, 같은 서명 키). TravelHitokoto-Camera-$VERSION.apk는 카메라 번역만 있는 별도 앱(따로 설치, 열면 바로 카메라)."

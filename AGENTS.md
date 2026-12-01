@@ -18,7 +18,7 @@
 ## 0.5.0 빌드·카메라 번역
 
 - 빌드는 Gradle(`gradle :app:assembleRelease`)이다. build_apk.py는 은퇴했다. APK는 GitHub Actions(android-apk.yml)가 main push마다 만들어 `latest-apk` 릴리스에 올린다. 서명 키가 signing/travel-test.jks와 다르면 빌드가 실패해야 한다(기존 설치본 업데이트 유지).
-- AndroidX·ML Kit를 쓰는 클래스(CameraTranslateActivity)는 HomeActivity에서 클래스 이름으로만 연다. 순수 Java 도구(run_tests.sh, check_voice_assets.py)는 android·androidx·com.google·JNA import가 있는 소스를 제외하고 컴파일한다.
+- 카메라 번역 코드는 `:cameratranslate` 모듈에 있고 `:app`과 단독 앱 `:cameraapp`이 함께 쓴다. 버전을 올릴 때 cameraapp/build.gradle의 versionName도 맞추고 versionCode를 올린다. AndroidX·ML Kit를 쓰는 클래스(CameraTranslateActivity)는 HomeActivity에서 클래스 이름으로만 연다. 순수 Java 도구(run_tests.sh, check_voice_assets.py)는 android·androidx·com.google·JNA import가 있는 소스를 제외하고 컴파일한다.
 - 카메라 번역은 기기 안 ML Kit만 쓴다(클라우드 API·키·유료 서비스 금지 유지). 카메라 영상·사진은 저장·전송하지 않는다. CAMERA 권한은 이 화면에서만 쓴다. Google 번역 외부 앱 버튼은 사용자 요청으로 유지한다.
 
 ## 0.4.0 Lv 1

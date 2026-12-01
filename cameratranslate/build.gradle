@@ -1,0 +1,17 @@
+plugins { id 'com.android.library' }
+// Camera translation (CameraX + ML Kit), shared by the main app and the stand-alone "카메라 번역" app.
+android {
+    namespace 'kr.travel.hitokoto.cameratranslate'
+    compileSdk 35
+    defaultConfig { minSdk 26 }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    lint { checkReleaseBuilds false; abortOnError false }
+}
+dependencies {
+    api 'androidx.activity:activity:1.9.3'
+    api 'androidx.camera:camera-camera2:1.4.1'
+    api 'androidx.camera:camera-lifecycle:1.4.1'
+    api 'androidx.camera:camera-view:1.4.1'
+    api 'com.google.mlkit:text-recognition-japanese:16.0.1'
+    api 'com.google.mlkit:translate:17.0.3'
+}

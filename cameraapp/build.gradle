@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+// Stand-alone "카메라 번역": opens straight into the camera; installs next to 여행 한마디 (different applicationId).
+android {
+    namespace 'kr.travel.hitokoto.camera'
+    compileSdk 35
+    defaultConfig { applicationId 'kr.travel.hitokoto.camera'; minSdk 26; targetSdk 35; versionCode 1; versionName '0.5.2' }
+    signingConfigs {
+        localTest { storeFile rootProject.file('signing/travel-test.jks'); storePassword 'travel-test'; keyAlias 'travel-test'; keyPassword 'travel-test' }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.localTest }
+        release { signingConfig signingConfigs.localTest; minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    lint { checkReleaseBuilds false; abortOnError false }
+}
+dependencies { implementation project(':cameratranslate') }

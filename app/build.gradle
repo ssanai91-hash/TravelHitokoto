@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'kr.travel.hitokoto'
     compileSdk 35
-    defaultConfig { applicationId 'kr.travel.hitokoto'; minSdk 26; targetSdk 35; versionCode 29; versionName '0.5.1' }
+    defaultConfig { applicationId 'kr.travel.hitokoto'; minSdk 26; targetSdk 35; versionCode 30; versionName '0.5.2' }
     signingConfigs {
         // Same key as every APK since 0.1.x, so a new build installs over the old app (restored by tools/restore_resources.py).
         localTest { storeFile rootProject.file('signing/travel-test.jks'); storePassword 'travel-test'; keyAlias 'travel-test'; keyPassword 'travel-test' }
@@ -24,11 +24,6 @@ android {
 
 dependencies {
     implementation files('libs/jna-5.18.1.jar')
-    // 0.5.0 카메라 번역: live camera, on-device Japanese text recognition and offline Japanese → Korean translation.
-    implementation 'androidx.activity:activity:1.9.3'
-    implementation 'androidx.camera:camera-camera2:1.4.1'
-    implementation 'androidx.camera:camera-lifecycle:1.4.1'
-    implementation 'androidx.camera:camera-view:1.4.1'
-    implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
-    implementation 'com.google.mlkit:translate:17.0.3'
+    // 카메라 번역 (CameraX + ML Kit) lives in :cameratranslate, shared with the stand-alone camera app.
+    implementation project(':cameratranslate')
 }

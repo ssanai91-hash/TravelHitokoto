@@ -137,7 +137,8 @@ public final class CameraTranslateActivity extends ComponentActivity {
         listPanel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(220)));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);bottom.addView(listPanel,lp);
         LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
-        TextView close=button("닫기",false,this::finish);
+        // Inside 여행 한마디 the first button closes the screen; the stand-alone app has no other screen, so it shows the saved list.
+        TextView close=standalone()?button("저장 목록",false,this::showSaved):button("닫기",false,this::finish);
         liveMode=getSharedPreferences("learn",MODE_PRIVATE).getBoolean("camera_live",false);
         liveButton=button("",false,this::toggleLive);paintLive();
         freezeButton=button("찍어서 번역",true,this::toggleFreeze);
@@ -175,6 +176,20 @@ public final class CameraTranslateActivity extends ComponentActivity {
     }
 
     private void setStatus(String text){status.setText(text);}
+    private boolean standalone(){return !getPackageName().equals("kr.travel.hitokoto");}
+    private void showSaved(){
+        final SharedPreferences prefs=getSharedPreferences("learn",MODE_PRIVATE);
+        SavedSentences saved=SavedSentences.parse(prefs.getString(SAVED_KEY,""));
+        if(saved.size()==0){Toast.makeText(this,"아직 저장한 문장이 없어요. 찍은 뒤 문장을 눌러 저장해요.",Toast.LENGTH_LONG).show();return;}
+        StringBuilder b=new StringBuilder();
+        for(SavedSentences.Item i:saved.items())b.append(i.ja).append("\n").append(i.ko.isEmpty()?"(번역 없음)":i.ko).append("\n\n");
+        final String all=b.toString().trim();
+        new AlertDialog.Builder(this).setTitle("저장한 문장 ("+saved.size()+")").setMessage(all)
+            .setPositiveButton("복사",(d,w)->{((ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("저장한 문장",all));Toast.makeText(this,"복사했어요",Toast.LENGTH_SHORT).show();})
+            .setNeutralButton("모두 지우기",(d,w)->new AlertDialog.Builder(this).setMessage("저장한 문장을 모두 지울까요?")
+                .setPositiveButton("지우기",(d2,w2)->prefs.edit().remove(SAVED_KEY).apply()).setNegativeButton("취소",null).show())
+            .setNegativeButton("닫기",null).show();
+    }
     private String idleHint(){return liveMode?"실시간 번역 중 · 고정하려면 '찍어서 번역'":"글자를 화면에 맞추고 '찍어서 번역'을 누르세요";}
     private void paintLive(){liveButton.setText(liveMode?"실시간 켬":"실시간 끔");}
     private void toggleLive(){
@@ -279,7 +294,7 @@ public final class CameraTranslateActivity extends ComponentActivity {
     private void showLine(Line line){
         final String ko=translations.get(line.ja);
         new AlertDialog.Builder(this).setTitle(line.ja)
-            .setMessage((ko!=null?ko:"아직 번역이 없어요.")+"\n\n기계 번역이라 어색할 수 있어요. 저장해 두면 더보기 > 카메라로 저장한 문장에서 다시 보고, Claude 수업 요청문에도 들어가요.")
+            .setMessage((ko!=null?ko:"아직 번역이 없어요.")+"\n\n기계 번역이라 어색할 수 있어요. "+(standalone()?"저장해 두면 '저장 목록'에서 다시 볼 수 있어요.":"저장해 두면 더보기 > 카메라로 저장한 문장에서 다시 보고, Claude 수업 요청문에도 들어가요."))
             .setPositiveButton("내 문장에 저장",(d,w)->save(line.ja,ko==null?"":ko))
             .setNeutralButton("복사",(d,w)->{
                 ((ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("일본어",line.ja+(ko!=null?"\n"+ko:"")));
